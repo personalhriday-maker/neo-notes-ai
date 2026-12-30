@@ -276,7 +276,7 @@ draw();show('record');
 notes.forEach(n=>(n.tasks||[]).forEach(t=>scheduleTaskReminder(t.task)));scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='24';
+const VER='25';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
@@ -295,7 +295,7 @@ setInterval(checkUpdate,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 
 // --- Cloud sync (Supabase) ---
-let sb=null,syncChannel=null,applyingRemote=false,pushTimer=null;
+let sb=null,syncChannel=null,applyingRemote=false,pushTimer=null,lastPushed=null,suppressPush=false;
 function sbConfig(){try{return JSON.parse(localStorage.getItem('sbConfig')||'null')}catch{return null}}
 function syncCode(){return (localStorage.getItem('syncCode')||'').trim()}
 function setSyncState(t){const e=$('syncstate');if(e)e.textContent=t}
@@ -314,12 +314,14 @@ function initSync(){
         const row=payload.new;
         if(!row||!Array.isArray(row.notes))return;
         if(JSON.stringify(row.notes)===JSON.stringify(notes))return;
-        applyingRemote=true;
+        applyingRemote=true;suppressPush=true;
         notes=row.notes;
-        save('notes',notes);
+        try{localStorage.setItem('notes',JSON.stringify(notes))}catch{}
+        lastPushed=JSON.stringify(notes);
         draw();
         notes.forEach(n=>(n.tasks||[]).forEach(t=>scheduleTaskReminder(t.task)));
         applyingRemote=false;
+        setTimeout(()=>{suppressPush=false},1500);
         setSyncState('Synced');
       })
       .subscribe(status=>{if(status==='SUBSCRIBED')setSyncState('Connected');if(status==='CHANNEL_ERROR')setSyncState('Realtime error');});
@@ -331,23 +333,28 @@ async function loadRemote(code){
     const {data,error}=await sb.from('sync').select('notes').eq('code',code).maybeSingle();
     if(error){setSyncState('Load error: '+error.message);return}
     if(data&&Array.isArray(data.notes)&&JSON.stringify(data.notes)!==JSON.stringify(notes)){
-      applyingRemote=true;
+      applyingRemote=true;suppressPush=true;
       notes=data.notes;
-      save('notes',notes);
+      try{localStorage.setItem('notes',JSON.stringify(notes))}catch{}
+      lastPushed=JSON.stringify(notes);
       draw();
       notes.forEach(n=>(n.tasks||[]).forEach(t=>scheduleTaskReminder(t.task)));
       applyingRemote=false;
+      setTimeout(()=>{suppressPush=false},1500);
     }
     setSyncState('Synced');
   }catch(e){setSyncState('Load error: '+e.message)}
 }
 function pushSync(){
-  if(!sb||applyingRemote)return;
+  if(!sb||applyingRemote||suppressPush)return;
   const code=syncCode();if(!code)return;
+  if(lastPushed===JSON.stringify(notes))return;
   clearTimeout(pushTimer);
   pushTimer=setTimeout(async()=>{
+    if(suppressPush)return;
     try{
       await sb.from('sync').upsert({code,notes,updated_at:new Date().toISOString()},{onConflict:'code'});
+      lastPushed=JSON.stringify(notes);
       setSyncState('Synced');
     }catch(e){setSyncState('Push error: '+(e&&e.message?e.message:e))}
   },800);
