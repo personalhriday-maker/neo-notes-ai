@@ -10,6 +10,8 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;800&family=Noto+Sans+Bengali:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0b0a1a;--card:#161433;--ink:#fff;--mute:#aca7cc;--line:#4a4799;--green:#39ff14;--blue:#00f0ff;--pink:#ff2bd6;--yellow:#f6ff4d;--dark:#0b0a1a;color-scheme:dark}
@@ -80,12 +82,16 @@ nav button[aria-pressed=true]:not(#rec){background:var(--green);color:var(--dark
 <p><button id="enroll">Record my voice (10 seconds)</button> <button id="forget">Remove</button></p>
 <small>Speak normally, for example say your name and what you do. The sample is sent to Google with each recording.</small><br>
 <small>Changes save automatically on this phone. Your notes, tasks, voice sample and API key stay only in this browser on this device.</small>
-<p><small id="nstate"></small> <button id="enablenotify">Enable notifications</button></p></div></section>
+<p><small id="nstate"></small> <button id="enablenotify">Enable notifications</button></p>
+<h3>Sync (phone and web)</h3>
+<p><label>Sync code<input id="synccode" placeholder="Paste code from the other device"></label></p>
+<p><button id="syncconnect">Connect</button> <button id="syncnew">New code</button> <small id="syncstate"></small></p>
+<small>Use the same code on phone and web to share notes and tasks.</small></div></section>
 <nav><button data-p="record">Record</button><button data-p="summary">Summary</button><button data-p="todo">To-do</button><button data-p="account">Account</button></nav>
 <script>
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};if(k==='notes'&&typeof pushSync==='function')pushSync();
 let notes=load('notes',[]),recorder,chunks=[],timer,lastAudio,lock;
 for(const id of ['key','me','lang']){$(id).value=load(id,$(id).value);$(id).onchange=()=>{save(id,$(id).value);$('saved').textContent=''}}
 $('save').onclick=()=>{for(const id of ['key','me','lang'])save(id,$(id).value);$('saved').textContent='Saved.'};
@@ -271,7 +277,7 @@ draw();show('record');
 notes.forEach(n=>(n.tasks||[]).forEach(t=>scheduleTaskReminder(t.task)));scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='22';
+const VER='23';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
@@ -288,4 +294,75 @@ $('update').onclick=async()=>{
 checkUpdate();
 setInterval(checkUpdate,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+
+// --- Cloud sync (Firebase) ---
+let db=null,syncUnsub=null,applyingRemote=false,pushTimer=null;
+function fbConfig(){try{return JSON.parse(localStorage.getItem('fbConfig')||'null')}catch{return null}}
+function syncCode(){return (localStorage.getItem('syncCode')||'').trim()}
+function setSyncState(t){const e=$('syncstate');if(e)e.textContent=t}
+function initSync(){
+  const cfg=fbConfig(),code=syncCode();
+  if(!cfg){setSyncState('Paste your Firebase config to enable sync.');return}
+  if(!code){setSyncState('Enter or generate a sync code.');return}
+  if(!window.firebase){setSyncState('Firebase SDK not loaded.');return}
+  try{
+    if(!firebase.apps.length)firebase.initializeApp(cfg);
+    db=firebase.firestore();
+    setSyncState('Connecting...');
+    if(syncUnsub)syncUnsub();
+    syncUnsub=db.collection('sync').doc(code).onSnapshot(snap=>{
+      const data=snap.data();
+      if(!data||!Array.isArray(data.notes))return;
+      if(JSON.stringify(data.notes)===JSON.stringify(notes))return;
+      applyingRemote=true;
+      notes=data.notes;
+      save('notes',notes);
+      draw();
+      notes.forEach(n=>(n.tasks||[]).forEach(t=>scheduleTaskReminder(t.task)));
+      applyingRemote=false;
+      setSyncState('Synced');
+    },err=>setSyncState('Sync error: '+err.message));
+    pushSync();
+  }catch(e){setSyncState('Init error: '+e.message)}
+}
+function pushSync(){
+  if(!db||applyingRemote)return;
+  const code=syncCode();if(!code)return;
+  clearTimeout(pushTimer);
+  pushTimer=setTimeout(()=>{
+    db.collection('sync').doc(code).set({notes,updatedAt:Date.now()},{merge:true})
+      .then(()=>setSyncState('Synced'))
+      .catch(e=>setSyncState('Push error: '+e.message));
+  },800);
+}
+$('syncconnect').onclick=()=>{
+  const code=$('synccode').value.trim();
+  if(!code){setSyncState('Enter a sync code.');return}
+  localStorage.setItem('syncCode',code);
+  initSync();
+};
+$('syncnew').onclick=()=>{
+  const code=Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6);
+  $('synccode').value=code;
+  localStorage.setItem('syncCode',code);
+  initSync();
+  setSyncState('New code: '+code+' (use on the other device)');
+};
+// load saved sync code into input
+const sc=syncCode();if(sc&&$('synccode'))$('synccode').value=sc;
+// Firebase config input: store pasted JSON
+$('syncconnect').onclick=()=>{
+  if(!fbConfig()){
+    const raw=prompt('Paste your Firebase config JSON (from Firebase console):');
+    if(!raw)return;
+    try{const c=JSON.parse(raw);localStorage.setItem('fbConfig',JSON.stringify(c))}
+    catch{setSyncState('Invalid JSON.');return}
+  }
+  const code=$('synccode').value.trim();
+  if(!code){setSyncState('Enter a sync code.');return}
+  localStorage.setItem('syncCode',code);
+  initSync();
+};
+// auto-init if already configured
+if(fbConfig()&&syncCode())initSync();
 </script></body></html>
