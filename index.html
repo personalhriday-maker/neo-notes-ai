@@ -37,7 +37,7 @@ section[hidden],#p-record[hidden]{display:none}
 #rec.on{background:var(--pink);box-shadow:0 0 0 .8rem rgba(255,43,214,.22),0 0 0 1.7rem rgba(255,43,214,.1),0 0 3rem var(--pink);animation:beat 1.6s ease-in-out infinite}
 @keyframes beat{50%{transform:scale(1.05)}}@media(prefers-reduced-motion:reduce){#rec.on{animation:none}}
 #status{text-align:center;min-height:3em;color:var(--ink);margin:0;padding:.6rem .9rem;border:2px solid var(--blue);border-radius:.9rem;background:#100e28;max-width:100%}#status:empty{display:none}#retry{display:block;margin:1rem 0 0}#retry[hidden]{display:none}
-#update{position:fixed;top:.6rem;left:50%;transform:translateX(-50%);z-index:10;margin:0;padding:.6rem 1rem;box-shadow:0 0 1rem var(--green)}#update[hidden]{display:none}
+#update{position:fixed;top:calc(3rem + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:50;margin:0;padding:.7rem 1.2rem;font-size:1rem;box-shadow:0 0 1.5rem var(--green);border:2px solid var(--green)}#update[hidden]{display:none}
 article,#setup{background:var(--card);border:2px solid var(--line);border-radius:1.2rem;padding:1.1rem;margin:.9rem 0;overflow-wrap:anywhere}
 #notes article{border-left:.25rem solid var(--blue)}
 summary{color:var(--blue);cursor:pointer;padding:.4rem 0}
@@ -90,7 +90,7 @@ let notes=load('notes',[]),recorder,chunks=[],timer,lastAudio,lock;
 for(const id of ['key','me','lang']){$(id).value=load(id,$(id).value);$(id).onchange=()=>{save(id,$(id).value);$('saved').textContent=''}}
 $('save').onclick=()=>{for(const id of ['key','me','lang'])save(id,$(id).value);$('saved').textContent='Saved.'};
 function notifyState(){const el=$('nstate');if(!el)return;if(window.Android&&typeof window.Android.hasNotificationPermission==='function'){el.textContent=window.Android.hasNotificationPermission()?'Notifications are on.':'Notifications are off.'}else{el.textContent='Notifications use this browser.'}}
-$('enablenotify').onclick=()=>{if(window.Android&&typeof window.Android.hasNotificationPermission==='function'&&!window.Android.hasNotificationPermission()){if(typeof window.Android.openNotificationSettings==='function')window.Android.openNotificationSettings();say('Turn on notifications for Neo Notes in settings.');return}if('Notification' in window)Notification.requestPermission().then(p=>{notifyState();say(p==='granted'?'Notifications are on.':'Notifications were not allowed.')})}
+$('enablenotify').onclick=()=>{if(window.Android&&typeof window.Android.openNotificationSettings==='function'){window.Android.openNotificationSettings();say('Manage notifications for Neo Notes in settings.');return}if('Notification' in window)Notification.requestPermission().then(p=>{notifyState();say(p==='granted'?'Notifications are on.':'Notifications were not allowed.')})}
 notifyState();
 
 const say=t=>$('status').textContent=t;
@@ -268,7 +268,7 @@ $('rec').onclick=async()=>{
 draw();show('record');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='19';
+const VER='21';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
@@ -279,7 +279,8 @@ async function checkUpdate(){
 $('update').onclick=async()=>{
   $('update').textContent='Updating...';
   try{const reg=await navigator.serviceWorker?.getRegistration();await reg?.update()}catch{}
-  location.reload();
+  try{const keys=await caches.keys();for(const k of keys)await caches.delete(k)}catch{}
+  location.href=location.pathname+'?v='+Date.now();
 };
 checkUpdate();
 setInterval(checkUpdate,60000);
