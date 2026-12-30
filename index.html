@@ -10,8 +10,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;800&family=Noto+Sans+Bengali:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0b0a1a;--card:#161433;--ink:#fff;--mute:#aca7cc;--line:#4a4799;--green:#39ff14;--blue:#00f0ff;--pink:#ff2bd6;--yellow:#f6ff4d;--dark:#0b0a1a;color-scheme:dark}
@@ -277,7 +276,7 @@ draw();show('record');
 notes.forEach(n=>(n.tasks||[]).forEach(t=>scheduleTaskReminder(t.task)));scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='23';
+const VER='24';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
@@ -295,47 +294,72 @@ checkUpdate();
 setInterval(checkUpdate,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 
-// --- Cloud sync (Firebase) ---
-let db=null,syncUnsub=null,applyingRemote=false,pushTimer=null;
-function fbConfig(){try{return JSON.parse(localStorage.getItem('fbConfig')||'null')}catch{return null}}
+// --- Cloud sync (Supabase) ---
+let sb=null,syncChannel=null,applyingRemote=false,pushTimer=null;
+function sbConfig(){try{return JSON.parse(localStorage.getItem('sbConfig')||'null')}catch{return null}}
 function syncCode(){return (localStorage.getItem('syncCode')||'').trim()}
 function setSyncState(t){const e=$('syncstate');if(e)e.textContent=t}
 function initSync(){
-  const cfg=fbConfig(),code=syncCode();
-  if(!cfg){setSyncState('Paste your Firebase config to enable sync.');return}
+  const cfg=sbConfig(),code=syncCode();
+  if(!cfg||!cfg.url||!cfg.key){setSyncState('Paste your Supabase URL and anon key to enable sync.');return}
   if(!code){setSyncState('Enter or generate a sync code.');return}
-  if(!window.firebase){setSyncState('Firebase SDK not loaded.');return}
+  if(!window.supabase){setSyncState('Supabase SDK not loaded.');return}
   try{
-    if(!firebase.apps.length)firebase.initializeApp(cfg);
-    db=firebase.firestore();
+    sb=window.supabase.createClient(cfg.url,cfg.key);
     setSyncState('Connecting...');
-    if(syncUnsub)syncUnsub();
-    syncUnsub=db.collection('sync').doc(code).onSnapshot(snap=>{
-      const data=snap.data();
-      if(!data||!Array.isArray(data.notes))return;
-      if(JSON.stringify(data.notes)===JSON.stringify(notes))return;
+    if(syncChannel)syncChannel.unsubscribe();
+    loadRemote(code);
+    syncChannel=sb.channel('sync-'+code)
+      .on('postgres_changes',{event:'*',schema:'public',table:'sync',filter:'code=eq.'+code},payload=>{
+        const row=payload.new;
+        if(!row||!Array.isArray(row.notes))return;
+        if(JSON.stringify(row.notes)===JSON.stringify(notes))return;
+        applyingRemote=true;
+        notes=row.notes;
+        save('notes',notes);
+        draw();
+        notes.forEach(n=>(n.tasks||[]).forEach(t=>scheduleTaskReminder(t.task)));
+        applyingRemote=false;
+        setSyncState('Synced');
+      })
+      .subscribe(status=>{if(status==='SUBSCRIBED')setSyncState('Connected');if(status==='CHANNEL_ERROR')setSyncState('Realtime error');});
+    pushSync();
+  }catch(e){setSyncState('Init error: '+e.message)}
+}
+async function loadRemote(code){
+  try{
+    const {data,error}=await sb.from('sync').select('notes').eq('code',code).maybeSingle();
+    if(error){setSyncState('Load error: '+error.message);return}
+    if(data&&Array.isArray(data.notes)&&JSON.stringify(data.notes)!==JSON.stringify(notes)){
       applyingRemote=true;
       notes=data.notes;
       save('notes',notes);
       draw();
       notes.forEach(n=>(n.tasks||[]).forEach(t=>scheduleTaskReminder(t.task)));
       applyingRemote=false;
-      setSyncState('Synced');
-    },err=>setSyncState('Sync error: '+err.message));
-    pushSync();
-  }catch(e){setSyncState('Init error: '+e.message)}
+    }
+    setSyncState('Synced');
+  }catch(e){setSyncState('Load error: '+e.message)}
 }
 function pushSync(){
-  if(!db||applyingRemote)return;
+  if(!sb||applyingRemote)return;
   const code=syncCode();if(!code)return;
   clearTimeout(pushTimer);
-  pushTimer=setTimeout(()=>{
-    db.collection('sync').doc(code).set({notes,updatedAt:Date.now()},{merge:true})
-      .then(()=>setSyncState('Synced'))
-      .catch(e=>setSyncState('Push error: '+e.message));
+  pushTimer=setTimeout(async()=>{
+    try{
+      await sb.from('sync').upsert({code,notes,updated_at:new Date().toISOString()},{onConflict:'code'});
+      setSyncState('Synced');
+    }catch(e){setSyncState('Push error: '+(e&&e.message?e.message:e))}
   },800);
 }
 $('syncconnect').onclick=()=>{
+  if(!sbConfig()){
+    const url=prompt('Paste your Supabase project URL (https://xxxx.supabase.co):');
+    if(!url)return;
+    const key=prompt('Paste your Supabase anon public key:');
+    if(!key)return;
+    localStorage.setItem('sbConfig',JSON.stringify({url:url.trim(),key:key.trim()}));
+  }
   const code=$('synccode').value.trim();
   if(!code){setSyncState('Enter a sync code.');return}
   localStorage.setItem('syncCode',code);
@@ -348,21 +372,6 @@ $('syncnew').onclick=()=>{
   initSync();
   setSyncState('New code: '+code+' (use on the other device)');
 };
-// load saved sync code into input
 const sc=syncCode();if(sc&&$('synccode'))$('synccode').value=sc;
-// Firebase config input: store pasted JSON
-$('syncconnect').onclick=()=>{
-  if(!fbConfig()){
-    const raw=prompt('Paste your Firebase config JSON (from Firebase console):');
-    if(!raw)return;
-    try{const c=JSON.parse(raw);localStorage.setItem('fbConfig',JSON.stringify(c))}
-    catch{setSyncState('Invalid JSON.');return}
-  }
-  const code=$('synccode').value.trim();
-  if(!code){setSyncState('Enter a sync code.');return}
-  localStorage.setItem('syncCode',code);
-  initSync();
-};
-// auto-init if already configured
-if(fbConfig()&&syncCode())initSync();
+if(sbConfig()&&syncCode())initSync();
 </script></body></html>
