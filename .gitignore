@@ -1,1 +1,4 @@
 .freebuff/
+android/build/
+*.apk
+*.idsig
