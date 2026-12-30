@@ -24,10 +24,19 @@ button{font-weight:600;margin:.3rem .3rem 0 0;cursor:pointer}
 input[type=checkbox]{width:1.35rem;height:1.35rem;flex:none;accent-color:var(--green);margin:.15rem 0 0}
 section[hidden],#p-record[hidden]{display:none}
 #p-record{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;align-items:center}
-#rec{display:block;width:11rem;height:11rem;margin:3.6rem 0 1.5rem;padding:1rem;border:0;border-radius:50%;background:var(--green);color:var(--dark);font-weight:800;font-size:1.1rem;box-shadow:0 0 0 .8rem rgba(57,255,20,.16),0 0 0 1.7rem rgba(0,240,255,.08),0 0 3rem rgba(57,255,20,.6)}
+#rec{position:relative;display:block;width:11rem;height:11rem;margin:3.6rem 0 1.5rem;padding:1rem;border:0;border-radius:50%;background:var(--green);color:var(--dark);font-weight:800;font-size:1.1rem;box-shadow:0 0 0 .8rem rgba(57,255,20,.16),0 0 0 1.7rem rgba(0,240,255,.08),0 0 3rem rgba(57,255,20,.6);transform-style:preserve-3d;animation:tilt 5s ease-in-out infinite,glow 3s ease-in-out infinite}
+#rec::before{content:'';position:absolute;inset:-.55rem;border-radius:50%;background:conic-gradient(from 0deg,var(--green),var(--blue),var(--pink),var(--green));filter:blur(.5rem);opacity:.65;animation:spin 3.5s linear infinite;z-index:-1}
+#rec::after{content:'';position:absolute;inset:-1.1rem;border-radius:50%;border:2px solid rgba(0,240,255,.35);animation:ring 2.4s ease-in-out infinite;z-index:-1}
+#rec.on{background:var(--pink);box-shadow:0 0 0 .8rem rgba(255,43,214,.22),0 0 0 1.7rem rgba(255,43,214,.1),0 0 3rem var(--pink);animation:beat 1.6s ease-in-out infinite}
+@keyframes tilt{0%,100%{transform:rotateX(0) rotateY(0)}25%{transform:rotateX(10deg) rotateY(-10deg)}50%{transform:rotateX(0) rotateY(0)}75%{transform:rotateX(-10deg) rotateY(10deg)}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 .8rem rgba(57,255,20,.16),0 0 0 1.7rem rgba(0,240,255,.08),0 0 3rem rgba(57,255,20,.6)}50%{box-shadow:0 0 0 1rem rgba(57,255,20,.28),0 0 0 2rem rgba(0,240,255,.16),0 0 4rem rgba(57,255,20,.9)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes ring{0%,100%{transform:scale(1);opacity:.4}50%{transform:scale(1.12);opacity:1}}
+@keyframes beat{50%{transform:scale(1.05)}}
+@media(prefers-reduced-motion:reduce){#rec,#rec::before,#rec::after{animation:none}#rec.on{animation:none}}
 #rec.on{background:var(--pink);box-shadow:0 0 0 .8rem rgba(255,43,214,.22),0 0 0 1.7rem rgba(255,43,214,.1),0 0 3rem var(--pink);animation:beat 1.6s ease-in-out infinite}
 @keyframes beat{50%{transform:scale(1.05)}}@media(prefers-reduced-motion:reduce){#rec.on{animation:none}}
-#status{text-align:center;min-height:3em;color:var(--ink);margin:0;padding:.6rem .9rem;border:2px solid var(--blue);border-radius:.9rem;background:#100e28;max-width:100%}#retry{display:block;margin:1rem 0 0}#retry[hidden]{display:none}
+#status{text-align:center;min-height:3em;color:var(--ink);margin:0;padding:.6rem .9rem;border:2px solid var(--blue);border-radius:.9rem;background:#100e28;max-width:100%}#status:empty{display:none}#retry{display:block;margin:1rem 0 0}#retry[hidden]{display:none}
 #update{position:fixed;top:.6rem;left:50%;transform:translateX(-50%);z-index:10;margin:0;padding:.6rem 1rem;box-shadow:0 0 1rem var(--green)}#update[hidden]{display:none}
 article,#setup{background:var(--card);border:2px solid var(--line);border-radius:1.2rem;padding:1.1rem;margin:.9rem 0;overflow-wrap:anywhere}
 #notes article{border-left:.25rem solid var(--blue)}
@@ -35,7 +44,8 @@ summary{color:var(--blue);cursor:pointer;padding:.4rem 0}
 .task{display:flex;gap:.8rem;padding:.8rem;border:2px solid var(--line);border-radius:.9rem;background:#100e28;margin:.55rem 0}
 .done .t{text-decoration:line-through;color:var(--mute)}
 .due{display:inline-block;background:var(--yellow);color:var(--dark);border-radius:1rem;padding:0 .6rem;font-size:.8rem;font-weight:600;margin-right:.3rem}
-.add{display:flex;gap:.5rem;align-items:center}.add input{margin:0}.add button{margin:0;background:var(--blue);color:var(--dark);border:0}
+.add{position:fixed;left:0;right:0;bottom:calc(4.9rem + env(safe-area-inset-bottom));z-index:5;display:flex;gap:.5rem;align-items:center;max-width:34rem;margin:0 auto;padding:.4rem 1.1rem;background:var(--bg)}.add input{margin:0}.add button{margin:0;background:var(--blue);color:var(--dark);border:0}
+#p-todo{padding-bottom:4.4rem}
 #count{display:inline-block;color:var(--ink);border:2px solid var(--line);border-radius:1rem;padding:.1rem .8rem;margin:.9rem 0 .3rem}
 nav{position:fixed;left:.7rem;right:.7rem;bottom:calc(.7rem + env(safe-area-inset-bottom));max-width:32rem;margin:auto;display:flex;gap:.2rem;padding:.4rem;background:var(--card);border:2px solid var(--line);border-radius:1.4rem;box-shadow:0 .5rem 2rem #000a}
 nav button{flex:1;margin:0;padding:.6rem .2rem;border:0;background:none;color:var(--mute);font-size:.85rem}
@@ -51,16 +61,16 @@ nav button[aria-pressed=true]:not(#rec){background:var(--green);color:var(--dark
 <h1>Neo Notes AI</h1>
 <button id="update" hidden>New version ready. Tap to update.</button>
 <section id="p-record">
-<button id="rec">Start recording</button>
-<p id="status" role="status">Tell everyone you are recording first.</p>
+<button id="rec">Start Listening</button>
+<p id="status" role="status"></p>
 <button id="retry" hidden>Try again</button>
 
 
 </section>
 <section id="p-summary" hidden><input id="find" type="search" placeholder="Search summaries"><div id="notes"></div></section>
 <section id="p-todo" hidden>
-<div class="add"><input id="new" placeholder="Add a task yourself"><button id="add">Add</button></div>
-<p id="count"></p><article id="todos"></article></section>
+<p id="count"></p><article id="todos"></article>
+<div class="add"><input id="new" placeholder="Add a task yourself"><button id="add">Add</button></div></section>
 <section id="p-account" hidden><div id="setup"><h3>Account</h3>
 <p><label>Your name<input id="me" placeholder="Helps find your tasks"></label></p>
 <p><label>Summary language <select id="lang"><option>English</option><option>Hindi</option><option>Assamese</option></select></label></p>
@@ -103,16 +113,21 @@ function draw(){
     del.onclick=()=>{if(del.textContent==='Delete'){del.textContent='Tap again to delete';return}notes.splice(i,1);save('notes',notes);draw()};
   });
   if(!$('notes').children.length)el('p',q?'No matching summary.':'No summaries yet. Record a conversation to make one.',$('notes'));
-  const all=notes.flatMap(n=>n.tasks.map(t=>({t,n}))).sort((a,b)=>!!a.t.done-!!b.t.done);
-  all.forEach(({t,n})=>{
-    const l=el('label','',$('todos'));l.className='task'+(t.done?' done':'');
-    const c=el('input','',l);c.type='checkbox';c.checked=!!t.done;
-    const box=el('div','',l);el('div',t.task,box).className='t';
-    if(t.due)el('span','Due: '+t.due,box).className='due';
-    el('small',' '+[t.from&&'From '+t.from,n.title].filter(Boolean).join(', '),box);
-    c.onchange=()=>{t.done=c.checked;save('notes',notes);draw()};
-  });
+  const all=notes.flatMap(n=>n.tasks.map(t=>({t,n})));
+  const groups=new Map();
+  all.forEach(x=>{const key=x.n.manual?'Added by me':(x.n.date||'No date');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x)});
   if(!all.length)el('p','No tasks yet.',$('todos'));
+  for(const [key,items] of groups){
+    const h=el('h3',key,$('todos'));h.style.fontSize='.9rem';h.style.color='var(--mute)';h.style.margin='.9rem 0 .3rem';
+    items.sort((a,b)=>!!a.t.done-!!b.t.done).forEach(({t,n})=>{
+      const l=el('label','',$('todos'));l.className='task'+(t.done?' done':'');
+      const c=el('input','',l);c.type='checkbox';c.checked=!!t.done;
+      const box=el('div','',l);el('div',t.task,box).className='t';
+      if(t.due)el('span','Due: '+t.due,box).className='due';
+      el('small',' '+[t.from&&'From '+t.from,n.title].filter(Boolean).join(', '),box);
+      c.onchange=()=>{t.done=c.checked;save('notes',notes);draw()};
+    });
+  }
   $('count').textContent=all.filter(x=>!x.t.done).length+' left, '+all.filter(x=>x.t.done).length+' done';
 }
 $('find').oninput=draw;
@@ -202,7 +217,7 @@ $('rec').onclick=async()=>{
 draw();show('record');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='11';
+const VER='15';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
