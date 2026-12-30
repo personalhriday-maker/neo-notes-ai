@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neo Notes AI</title>
+<meta name="theme-color" content="#0b0a1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Neo Notes">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;800&family=Noto+Sans+Bengali:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0a1a;--card:#161433;--ink:#fff;--mute:#aca7cc;--line:#2d2a5a;--green:#39ff14;--blue:#00f0ff;--pink:#ff2bd6;--yellow:#f6ff4d;--dark:#0b0a1a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:34rem;min-height:100vh;padding:1.25rem 1.1rem 7rem;font:16px/1.6 "Noto Sans","Noto Sans Bengali","Noto Sans Devanagari",system-ui,sans-serif;background:radial-gradient(60rem 26rem at 50% -8rem,#27206a,transparent 70%),var(--bg);color:var(--ink)}
+h1{margin:0 0 1.2rem;font-size:1.5rem;font-weight:800;letter-spacing:-.02em}
+h3{margin:0 0 .2rem;font-size:1.1rem;line-height:1.4}small{color:var(--mute)}
+input,button,select{font:inherit;color:var(--ink);background:#100e28;border:1px solid var(--line);border-radius:.8rem;padding:.75rem .9rem}
+input:not([type=checkbox]),select{width:100%;margin-top:.3rem}
+button{font-weight:600;margin:.3rem .3rem 0 0;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}button:disabled{opacity:.5}
+input[type=checkbox]{width:1.35rem;height:1.35rem;flex:none;accent-color:var(--green);margin:.15rem 0 0}
+#rec{display:block;width:11rem;height:11rem;margin:3.5rem auto 2.5rem;padding:1rem;border:0;border-radius:50%;background:var(--green);color:var(--dark);font-weight:800;font-size:1.1rem;box-shadow:0 0 0 .8rem rgba(57,255,20,.16),0 0 0 1.7rem rgba(0,240,255,.08),0 0 3rem rgba(57,255,20,.6)}
+#rec.on{background:var(--pink);box-shadow:0 0 0 .8rem rgba(255,43,214,.22),0 0 0 1.7rem rgba(255,43,214,.1),0 0 3rem var(--pink);animation:beat 1.6s ease-in-out infinite}
+@keyframes beat{50%{transform:scale(1.05)}}@media(prefers-reduced-motion:reduce){#rec.on{animation:none}}
+#status{text-align:center;min-height:3em;color:var(--mute)}
+#retry{display:block;margin:0 auto}#retry[hidden]{display:none}
+article,#setup{background:var(--card);border:1px solid var(--line);border-radius:1.2rem;padding:1.1rem;margin:.9rem 0;overflow-wrap:anywhere}
+#notes article{border-left:.25rem solid var(--blue)}
+summary{color:var(--blue);cursor:pointer;padding:.4rem 0}
+.task{display:flex;gap:.8rem;padding:.8rem 0;border-bottom:1px solid var(--line)}.task:last-child{border:0}
+.done .t{text-decoration:line-through;color:var(--mute)}
+.due{display:inline-block;background:var(--yellow);color:var(--dark);border-radius:1rem;padding:0 .6rem;font-size:.8rem;font-weight:600;margin-right:.3rem}
+.add{display:flex;gap:.5rem;align-items:center}.add input{margin:0}.add button{margin:0;background:var(--blue);color:var(--dark);border:0}
+#count{color:var(--mute);margin:.9rem 0 0}
+nav{position:fixed;left:.7rem;right:.7rem;bottom:calc(.7rem + env(safe-area-inset-bottom));max-width:32rem;margin:auto;display:flex;gap:.2rem;padding:.4rem;background:var(--card);border:1px solid var(--line);border-radius:1.4rem;box-shadow:0 .5rem 2rem #000a}
+nav button{flex:1;margin:0;padding:.6rem .2rem;border:0;background:none;color:var(--mute);font-size:.85rem}
+nav button[aria-pressed=true]{background:var(--blue);color:var(--dark)}
+button:not(#rec){min-height:2.9rem;border:2px solid var(--green);border-radius:.8rem;background:var(--green);color:var(--dark);line-height:1.2}
+article button,#setup button{margin:.8rem .5rem 0 0;min-width:7rem}
+#forget,#notes button:last-of-type{background:transparent;border-color:var(--pink);color:var(--pink)}
+#forget[hidden]{display:none}
+.add button{flex:none;margin:0;min-width:5rem}
+nav button:not(#rec){flex:1;margin:0;min-width:0;padding:.5rem .1rem;background:transparent;color:var(--green);font-size:.85rem}
+nav button[aria-pressed=true]:not(#rec){background:var(--green);color:var(--dark);box-shadow:0 0 .8rem rgba(57,255,20,.6)}
+</style></head><body>
+<h1>Neo Notes AI</h1>
+<section id="p-record">
+<button id="rec">Start recording</button>
+<p id="status" role="status">Tell everyone you are recording first.</p>
+<button id="retry" hidden>Try again</button>
+
+
+</section>
+<section id="p-summary" hidden><input id="find" type="search" placeholder="Search summaries"><div id="notes"></div></section>
+<section id="p-todo" hidden>
+<div class="add"><input id="new" placeholder="Add a task yourself"><button id="add">Add</button></div>
+<p id="count"></p><article id="todos"></article></section>
+<section id="p-account" hidden><div id="setup"><h3>Account</h3>
+<p><label>Your name<input id="me" placeholder="Helps find your tasks"></label></p>
+<p><label>Summary language <select id="lang"><option>English</option><option>Hindi</option><option>Assamese</option></select></label></p>
+<p><label>Gemini API key<input type="password" id="key" placeholder="Paste your key"></label></p>
+<h3>My voice</h3><p id="vstate"></p>
+<p><button id="enroll">Record my voice (10 seconds)</button> <button id="forget">Remove</button></p>
+<small>Speak normally, for example say your name and what you do. The sample is sent to Google with each recording.</small><br>
+<small>Changes save automatically on this phone. Your notes, tasks, voice sample and API key stay only in this browser on this device.</small></div></section>
+<nav><button data-p="record">Record</button><button data-p="summary">Summary</button><button data-p="todo">To-do</button><button data-p="account">Account</button></nav>
+<script>
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let notes=load('notes',[]),recorder,chunks=[],timer,lastAudio,lock;
+for(const id of ['key','me','lang']){$(id).value=load(id,$(id).value);$(id).onchange=()=>save(id,$(id).value)}
+
+const say=t=>$('status').textContent=t;
+
+function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function show(p){
+  for(const b of document.querySelectorAll('nav button')){const on=b.dataset.p===p;b.setAttribute('aria-pressed',on);$('p-'+b.dataset.p).hidden=!on}
+  scrollTo(0,0);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.p));
+function draw(){
+  $('notes').replaceChildren();$('todos').replaceChildren();
+  const q=$('find').value.toLowerCase();
+  notes.forEach((n,i)=>{
+    if(n.manual||!(n.title+n.summary+n.transcript).toLowerCase().includes(q))return;
+    const a=el('article','',$('notes'));
+    el('h3',n.title,a);el('small',n.date,a);el('p',n.summary,a);
+    const d=el('details','',a);el('summary','Transcript',d);el('p',n.transcript,d).style.whiteSpace='pre-wrap';
+    const share=el('button','Share',a);
+    share.onclick=()=>{const text=[n.title,n.summary,...n.tasks.map(t=>'- '+t.task)].join('\n');
+      navigator.share?navigator.share({text}).catch(()=>{}):navigator.clipboard.writeText(text).then(()=>share.textContent='Copied')};
+    const del=el('button','Delete',a);
+    del.onclick=()=>{if(del.textContent==='Delete'){del.textContent='Tap again to delete';return}notes.splice(i,1);save('notes',notes);draw()};
+  });
+  if(!$('notes').children.length)el('p',q?'No matching summary.':'No summaries yet. Record a conversation to make one.',$('notes'));
+  const all=notes.flatMap(n=>n.tasks.map(t=>({t,n}))).sort((a,b)=>!!a.t.done-!!b.t.done);
+  all.forEach(({t,n})=>{
+    const l=el('label','',$('todos'));l.className='task'+(t.done?' done':'');
+    const c=el('input','',l);c.type='checkbox';c.checked=!!t.done;
+    const box=el('div','',l);el('div',t.task,box).className='t';
+    if(t.due)el('span','Due: '+t.due,box).className='due';
+    el('small',' '+[t.from&&'From '+t.from,n.title].filter(Boolean).join(', '),box);
+    c.onchange=()=>{t.done=c.checked;save('notes',notes);draw()};
+  });
+  if(!all.length)el('p','No tasks yet.',$('todos'));
+  $('count').textContent=all.filter(x=>!x.t.done).length+' left, '+all.filter(x=>x.t.done).length+' done';
+}
+$('find').oninput=draw;
+$('add').onclick=()=>{
+  const task=$('new').value.trim();if(!task)return;
+  let m=notes.find(n=>n.manual);
+  if(!m){m={manual:true,title:'Added by me',summary:'',transcript:'',tasks:[]};notes.push(m)}
+  m.tasks.unshift({task});$('new').value='';save('notes',notes);draw();
+};
+
+async function toWav(blob){
+  const ctx=new AudioContext(),src=await ctx.decodeAudioData(await blob.arrayBuffer());ctx.close();
+  if(src.duration>420)throw new Error('this audio is longer than 7 minutes. Choose a shorter file.');
+  const off=new OfflineAudioContext(1,Math.ceil(src.duration*16000),16000);
+  const s=off.createBufferSource();s.buffer=src;s.connect(off.destination);s.start();
+  const data=(await off.startRendering()).getChannelData(0);
+  const v=new DataView(new ArrayBuffer(44+data.length*2));
+  const str=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  str(0,'RIFF');v.setUint32(4,36+data.length*2,true);str(8,'WAVEfmt ');
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);
+  str(36,'data');v.setUint32(40,data.length*2,true);
+  data.forEach((x,i)=>v.setInt16(44+i*2,Math.max(-1,Math.min(1,x))*32767,true));
+  return new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(new Blob([v]))});
+}
+
+async function process(){
+  $('retry').hidden=true;$('rec').disabled=true;say('Making your notes. Keep this page open.');
+  try{
+    const audio=await toWav(lastAudio),voice=load('voice','');
+    const wav=data=>({inline_data:{mime_type:'audio/wav',data}});
+    const prompt=`This recording may mix Hindi, English and Assamese. Today is ${new Date().toDateString()}. The user's name is "${$('me').value}".
+Return JSON: {"title":"","summary":"","tasks":[{"task":"","from":"","due":""}],"transcript":""}.
+Write title, summary and tasks in ${$('lang').value}. Keep the transcript in the spoken languages. tasks = only work assigned to the user. Use "" for anything not said. Never invent. If there is no speech, say so in summary and leave tasks empty.`;
+    let res,json;
+    for(const model of ['gemini-3.8-flash','gemini-3.5-flash-lite']){
+      res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
+        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':$('key').value.trim()},
+        body:JSON.stringify({contents:[{parts:[{text:prompt},...(voice?[{text:"Voice sample of the user, only for matching the speaker. Do not summarise it. In the transcript label the matching speaker Me, only if confident:"},wav(voice)]:[]),{text:'Conversation to summarise:'},wav(audio)]}],generationConfig:{responseMimeType:'application/json'}})});
+      json=await res.json();
+      if(res.ok)break;
+    }
+    if(!res.ok)throw new Error(json.error?.message||res.status);
+    const n=JSON.parse(json.candidates[0].content.parts.map(p=>p.text||'').join(''));
+    notes.unshift({...n,tasks:n.tasks||[],date:new Date().toLocaleString()});
+    save('notes',notes);draw();say('Saved. Check the tasks against what was said.');show('summary');
+  }catch(e){say('Could not make notes: '+e.message);$('retry').hidden=false}
+  $('rec').disabled=false;
+}
+$('retry').onclick=process;
+
+function voiceState(){const has=!!load('voice','');$('vstate').textContent=has?'Voice sample saved.':'No voice sample yet.';$('forget').hidden=!has}
+$('forget').onclick=()=>{save('voice','');voiceState()};
+$('enroll').onclick=async()=>{
+  if(recorder?.state==='recording'){$('vstate').textContent='Stop the current recording first.';return}
+  $('enroll').disabled=$('rec').disabled=true;
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const r=new MediaRecorder(stream),parts=[];
+    r.ondataavailable=e=>parts.push(e.data);
+    const done=new Promise(ok=>r.onstop=ok);
+    r.start();$('vstate').textContent='Listening. Speak now for 10 seconds.';
+    setTimeout(()=>r.stop(),10000);await done;
+    stream.getTracks().forEach(t=>t.stop());
+    save('voice',await toWav(new Blob(parts,{type:r.mimeType})));voiceState();
+  }catch(e){$('vstate').textContent='Could not record your voice. Allow mic access and try again.'}
+  $('enroll').disabled=$('rec').disabled=false;
+};
+voiceState();
+
+function stop(){clearInterval(timer);recorder.stop();lock?.release();$('rec').textContent='Start recording';$('rec').className=''}
+$('rec').onclick=async()=>{
+  if(recorder?.state==='recording')return stop();
+  if(!$('key').value){say('Add your API key in Account.');return show('account')}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    chunks=[];recorder=new MediaRecorder(stream);
+    recorder.ondataavailable=e=>chunks.push(e.data);
+    recorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());lastAudio=new Blob(chunks,{type:recorder.mimeType});process()};
+    recorder.start();
+    try{lock=await navigator.wakeLock.request('screen')}catch{}
+    let s=0;$('rec').textContent='Stop';$('rec').className='on';$('retry').hidden=true;
+    say('Recording 0:00');
+    timer=setInterval(()=>{s++;say(`Recording ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`);if(s>=420)stop()},1000);
+  }catch(e){say('Microphone not available. Allow mic access and open the app from an https link.')}
+};
+draw();show('record');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
