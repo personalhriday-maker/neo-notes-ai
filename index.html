@@ -90,7 +90,7 @@ nav button[aria-pressed=true]:not(#rec){background:var(--green);color:var(--dark
 <script>
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};if(k==='notes'&&typeof pushSync==='function')pushSync();
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{};if(k==='notes'&&typeof pushSync==='function')pushSync();};
 let notes=load('notes',[]),recorder,chunks=[],timer,lastAudio,lock;
 for(const id of ['key','me','lang']){$(id).value=load(id,$(id).value);$(id).onchange=()=>{save(id,$(id).value);$('saved').textContent=''}}
 $('save').onclick=()=>{for(const id of ['key','me','lang'])save(id,$(id).value);$('saved').textContent='Saved.'};
@@ -276,7 +276,7 @@ draw();show('record');
 notes.forEach(n=>(n.tasks||[]).forEach(t=>scheduleTaskReminder(t.task)));scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='26';
+const VER='27';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
