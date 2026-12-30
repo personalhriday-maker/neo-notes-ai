@@ -276,7 +276,7 @@ draw();show('record');
 notes.forEach(n=>(n.tasks||[]).forEach(t=>scheduleTaskReminder(t.task)));scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='25';
+const VER='26';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
@@ -380,5 +380,5 @@ $('syncnew').onclick=()=>{
   setSyncState('New code: '+code+' (use on the other device)');
 };
 const sc=syncCode();if(sc&&$('synccode'))$('synccode').value=sc;
-if(sbConfig()&&syncCode())initSync();
+const cfg0=sbConfig();if(cfg0&&cfg0.url&&syncCode())setTimeout(()=>{try{initSync()}catch(e){setSyncState('Init error: '+e.message)}},0);
 </script></body></html>
