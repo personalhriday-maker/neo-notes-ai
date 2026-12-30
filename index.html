@@ -79,7 +79,8 @@ nav button[aria-pressed=true]:not(#rec){background:var(--green);color:var(--dark
 <h3>My voice</h3><p id="vstate"></p>
 <p><button id="enroll">Record my voice (10 seconds)</button> <button id="forget">Remove</button></p>
 <small>Speak normally, for example say your name and what you do. The sample is sent to Google with each recording.</small><br>
-<small>Changes save automatically on this phone. Your notes, tasks, voice sample and API key stay only in this browser on this device.</small></div></section>
+<small>Changes save automatically on this phone. Your notes, tasks, voice sample and API key stay only in this browser on this device.</small>
+<p><small id="nstate"></small> <button id="enablenotify">Enable notifications</button></p></div></section>
 <nav><button data-p="record">Record</button><button data-p="summary">Summary</button><button data-p="todo">To-do</button><button data-p="account">Account</button></nav>
 <script>
 const $=id=>document.getElementById(id);
@@ -88,8 +89,55 @@ const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 let notes=load('notes',[]),recorder,chunks=[],timer,lastAudio,lock;
 for(const id of ['key','me','lang']){$(id).value=load(id,$(id).value);$(id).onchange=()=>{save(id,$(id).value);$('saved').textContent=''}}
 $('save').onclick=()=>{for(const id of ['key','me','lang'])save(id,$(id).value);$('saved').textContent='Saved.'};
+function notifyState(){const el=$('nstate');if(!el)return;if(window.Android&&typeof window.Android.hasNotificationPermission==='function'){el.textContent=window.Android.hasNotificationPermission()?'Notifications are on.':'Notifications are off.'}else{el.textContent='Notifications use this browser.'}}
+$('enablenotify').onclick=()=>{if(window.Android&&typeof window.Android.hasNotificationPermission==='function'&&!window.Android.hasNotificationPermission()){if(typeof window.Android.openNotificationSettings==='function')window.Android.openNotificationSettings();say('Turn on notifications for Neo Notes in settings.');return}if('Notification' in window)Notification.requestPermission().then(p=>{notifyState();say(p==='granted'?'Notifications are on.':'Notifications were not allowed.')})}
+notifyState();
 
 const say=t=>$('status').textContent=t;
+function parseTaskTime(text){
+  const now=new Date(); let m;
+  m=text.match(/in\s+(\d+)\s*(min|mins|minute|minutes|hr|hrs|hour|hours)/i);
+  if(m){const n=+m[1]; const ms=/min/i.test(m[2])?n*60000:n*3600000; return new Date(now.getTime()+ms)}
+  m=text.match(/at\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
+  if(m){let h=+m[1]; const min=m[2]?+m[2]:0; const ap=m[3]?.toLowerCase();
+    if(ap==='pm'&&h<12)h+=12; if(ap==='am'&&h===12)h=0;
+    const d=new Date(now); d.setHours(h,min,0,0);
+    if(/tomorrow/i.test(text))d.setDate(d.getDate()+1);
+    else if(d.getTime()<=now.getTime())d.setDate(d.getDate()+1);
+    return d}
+  if(/tomorrow/i.test(text)){const d=new Date(now);d.setDate(d.getDate()+1);d.setHours(9,0,0,0);return d}
+  return null
+}
+let notifyPermWarned=false;
+function ensureNotifyPermission(){
+  if(window.Android&&typeof window.Android.hasNotificationPermission==='function'&&!window.Android.hasNotificationPermission()){
+    if(!notifyPermWarned){notifyPermWarned=true;say('Allow notifications in the app to get task reminders.')}
+    return false
+  }
+  return true
+}
+function notify(title,body,when,id){
+  if(!when||when.getTime()<=Date.now())return;
+  if(window.Android&&typeof window.Android.hasNotificationPermission==='function'&&!ensureNotifyPermission())return;
+  if(window.Android&&typeof window.Android.scheduleNotification==='function'){
+    try{window.Android.scheduleNotification(String(id),title,body,when.getTime());return}catch{}
+  }
+  if('Notification' in window){
+    Notification.requestPermission().then(p=>{if(p==='granted')setTimeout(()=>new Notification(title,{body}),when.getTime()-Date.now())});
+  }
+}
+function scheduleTaskReminder(text){
+  const when=parseTaskTime(text);
+  if(!when)return;
+  notify('Neo Notes: task reminder',text,when,'task_'+encodeURIComponent(text).slice(0,30)+'_'+when.getTime());
+}
+function scheduleDailyDigest(){
+  const pending=notes.flatMap(n=>n.tasks).filter(t=>!t.done);
+  if(!pending.length)return;
+  const now=new Date(); const d=new Date(now); d.setHours(9,0,0,0);
+  if(d.getTime()<=now.getTime())d.setDate(d.getDate()+1);
+  notify('Neo Notes: your tasks today',pending.map(t=>'- '+t.task).join('\n'),d,'daily_digest_'+d.toDateString());
+}
 
 function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
 function show(p){
@@ -131,13 +179,14 @@ function draw(){
     });
   }
   $('count').textContent=all.filter(x=>!x.t.done).length+' left, '+all.filter(x=>x.t.done).length+' done';
+  scheduleDailyDigest();
 }
 $('find').oninput=draw;
 $('add').onclick=()=>{
   const task=$('new').value.trim();if(!task)return;
   let m=notes.find(n=>n.manual);
   if(!m){m={manual:true,title:'Added by me',summary:'',transcript:'',tasks:[]};notes.push(m)}
-  m.tasks.unshift({task});$('new').value='';save('notes',notes);draw();
+  m.tasks.unshift({task});$('new').value='';save('notes',notes);scheduleTaskReminder(task);draw();
 };
 
 async function toWav(blob){
@@ -175,7 +224,7 @@ Write title, summary and tasks in ${$('lang').value}. Keep the transcript in the
     if(!res.ok)throw new Error(json.error?.message||res.status);
     const n=JSON.parse(json.candidates[0].content.parts.map(p=>p.text||'').join(''));
     notes.unshift({...n,tasks:n.tasks||[],date:new Date().toLocaleString()});
-    save('notes',notes);draw();say('Saved. Check the tasks against what was said.');show('summary');
+    save('notes',notes);(n.tasks||[]).forEach(t=>scheduleTaskReminder(t.task));scheduleDailyDigest();draw();say('Saved. Check the tasks against what was said.');show('summary');
   }catch(e){say('Could not make notes: '+e.message);$('retry').hidden=false}
   $('rec').disabled=false;
 }
@@ -219,7 +268,7 @@ $('rec').onclick=async()=>{
 draw();show('record');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='16';
+const VER='19';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});

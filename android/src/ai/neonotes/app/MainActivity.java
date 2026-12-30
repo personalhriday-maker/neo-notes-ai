@@ -2,12 +2,16 @@ package ai.neonotes.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -19,8 +23,75 @@ public class MainActivity extends Activity {
     private static final String URL = "https://personalhriday-maker.github.io/neo-notes-ai/";
     private static final String TAG = "NeoNotes";
     private static final int AUDIO_REQ = 1;
+    private static final int NOTIFY_REQ = 2;
     private WebView web;
     private PermissionRequest pending;
+
+    public class Bridge {
+        @JavascriptInterface
+        public void scheduleNotification(String id, String title, String body, long triggerAt) {
+            try {
+                AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+                Intent i = new Intent(MainActivity.this, NotificationReceiver.class);
+                i.putExtra("title", title);
+                i.putExtra("body", body);
+                int code = id.hashCode();
+                i.putExtra("id", code);
+                PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, code, i,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                } else {
+                    am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                }
+                BootReceiver.saveAlarm(MainActivity.this, id, title, body, triggerAt);
+                Log.i(TAG, "scheduled notification " + id + " at " + triggerAt);
+            } catch (Exception e) {
+                Log.e(TAG, "schedule failed: " + e);
+            }
+        }
+
+        @JavascriptInterface
+        public void cancelNotification(String id) {
+            try {
+                AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+                Intent i = new Intent(MainActivity.this, NotificationReceiver.class);
+                int code = id.hashCode();
+                PendingIntent pi = PendingIntent.getBroadcast(MainActivity.this, code, i,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                am.cancel(pi);
+                BootReceiver.removeAlarm(MainActivity.this, id);
+            } catch (Exception e) {
+                Log.e(TAG, "cancel failed: " + e);
+            }
+        }
+
+        @JavascriptInterface
+        public void openNotificationSettings() {
+            try {
+                Intent i;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                    i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                } else {
+                    i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    i.setData(Uri.parse("package:" + getPackageName()));
+                }
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception e) {
+                Log.e(TAG, "open settings failed: " + e);
+            }
+        }
+
+        @JavascriptInterface
+        public boolean hasNotificationPermission() {
+            if (Build.VERSION.SDK_INT >= 33) {
+                return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+            }
+            return true;
+        }
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -83,8 +154,14 @@ public class MainActivity extends Activity {
             }
         });
 
+        web.addJavascriptInterface(new Bridge(), "Android");
+
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, AUDIO_REQ);
+        }
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFY_REQ);
         }
 
         setContentView(web);
@@ -95,6 +172,10 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
+        if (code == NOTIFY_REQ) {
+            Log.i(TAG, "notification permission result: " + (results.length > 0 ? results[0] : "none"));
+            return;
+        }
         if (code == AUDIO_REQ && pending != null) {
             Log.i(TAG, "runtime permission result: " + (results.length > 0 ? results[0] : "none"));
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
