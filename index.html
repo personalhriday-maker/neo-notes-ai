@@ -27,6 +27,7 @@ input[type=checkbox]{width:1.35rem;height:1.35rem;flex:none;accent-color:var(--g
 @keyframes beat{50%{transform:scale(1.05)}}@media(prefers-reduced-motion:reduce){#rec.on{animation:none}}
 #status{text-align:center;min-height:3em;color:var(--mute)}
 #retry{display:block;margin:0 auto}#retry[hidden]{display:none}
+#update{position:fixed;top:.6rem;left:50%;transform:translateX(-50%);z-index:10;margin:0;padding:.6rem 1rem;box-shadow:0 0 1rem var(--green)}#update[hidden]{display:none}
 article,#setup{background:var(--card);border:1px solid var(--line);border-radius:1.2rem;padding:1.1rem;margin:.9rem 0;overflow-wrap:anywhere}
 #notes article{border-left:.25rem solid var(--blue)}
 summary{color:var(--blue);cursor:pointer;padding:.4rem 0}
@@ -47,6 +48,7 @@ nav button:not(#rec){flex:1;margin:0;min-width:0;padding:.5rem .1rem;background:
 nav button[aria-pressed=true]:not(#rec){background:var(--green);color:var(--dark);box-shadow:0 0 .8rem rgba(57,255,20,.6)}
 </style></head><body>
 <h1>Neo Notes AI</h1>
+<button id="update" hidden>New version ready. Tap to update.</button>
 <section id="p-record">
 <button id="rec">Start recording</button>
 <p id="status" role="status">Tell everyone you are recording first.</p>
@@ -195,4 +197,21 @@ $('rec').onclick=async()=>{
 };
 draw();show('record');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+// Live update: when the app changes, change version in version.json too.
+const VER='3';
+async function checkUpdate(){
+  try{
+    const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
+    const v=(await r.json()).version;
+    if(v&&String(v)!==VER)$('update').hidden=false;
+  }catch{}
+}
+$('update').onclick=async()=>{
+  $('update').textContent='Updating...';
+  try{const reg=await navigator.serviceWorker?.getRegistration();await reg?.update()}catch{}
+  location.reload();
+};
+checkUpdate();
+setInterval(checkUpdate,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 </script></body></html>
