@@ -116,8 +116,10 @@ function draw(){
   const all=notes.flatMap(n=>n.tasks.map(t=>({t,n})));
   const groups=new Map();
   all.forEach(x=>{const key=x.n.manual?'Added by me':(x.n.date||'No date');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(x)});
+  const dateValue=k=>{if(k==='Added by me'||k==='No date')return Infinity;const m=k.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m)return Infinity;return new Date(+m[3],+m[2]-1,+m[1]).getTime()};
+  const ordered=[...groups.keys()].sort((a,b)=>{const da=dateValue(a),db=dateValue(b);if(da===db)return a.localeCompare(b);return da-db});
   if(!all.length)el('p','No tasks yet.',$('todos'));
-  for(const [key,items] of groups){
+  for(const key of ordered){const items=groups.get(key);
     const h=el('h3',key,$('todos'));h.style.fontSize='.9rem';h.style.color='var(--mute)';h.style.margin='.9rem 0 .3rem';
     items.sort((a,b)=>!!a.t.done-!!b.t.done).forEach(({t,n})=>{
       const l=el('label','',$('todos'));l.className='task'+(t.done?' done':'');
@@ -198,7 +200,7 @@ $('enroll').onclick=async()=>{
 };
 voiceState();
 
-function stop(){clearInterval(timer);recorder.stop();lock?.release();$('rec').textContent='Start recording';$('rec').className=''}
+function stop(){clearInterval(timer);recorder.stop();lock?.release();$('rec').textContent='Start Listening';$('rec').className=''}
 $('rec').onclick=async()=>{
   if(recorder?.state==='recording')return stop();
   if(!$('key').value){say('Add your API key in Account.');return show('account')}
@@ -217,7 +219,7 @@ $('rec').onclick=async()=>{
 draw();show('record');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='15';
+const VER='16';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
