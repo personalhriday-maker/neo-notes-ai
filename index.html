@@ -14,7 +14,7 @@
 <style>
 :root{--bg:#0b0a1a;--card:#161433;--ink:#fff;--mute:#aca7cc;--line:#2d2a5a;--green:#39ff14;--blue:#00f0ff;--pink:#ff2bd6;--yellow:#f6ff4d;--dark:#0b0a1a;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0 auto;max-width:34rem;min-height:100vh;padding:1.25rem 1.1rem 7rem;font:16px/1.6 "Noto Sans","Noto Sans Bengali","Noto Sans Devanagari",system-ui,sans-serif;background:radial-gradient(60rem 26rem at 50% -8rem,#27206a,transparent 70%),var(--bg);color:var(--ink)}
+body{margin:0 auto;max-width:34rem;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:1.25rem 1.1rem calc(5.5rem + env(safe-area-inset-bottom));font:16px/1.6 "Noto Sans","Noto Sans Bengali","Noto Sans Devanagari",system-ui,sans-serif;background:radial-gradient(60rem 26rem at 50% -8rem,#27206a,transparent 70%),var(--bg);color:var(--ink)}
 h1{margin:0 0 1.2rem;font-size:1.5rem;font-weight:800;letter-spacing:-.02em}
 h3{margin:0 0 .2rem;font-size:1.1rem;line-height:1.4}small{color:var(--mute)}
 input,button,select{font:inherit;color:var(--ink);background:#100e28;border:1px solid var(--line);border-radius:.8rem;padding:.75rem .9rem}
@@ -23,8 +23,8 @@ button{font-weight:600;margin:.3rem .3rem 0 0;cursor:pointer}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}button:disabled{opacity:.5}
 input[type=checkbox]{width:1.35rem;height:1.35rem;flex:none;accent-color:var(--green);margin:.15rem 0 0}
 section[hidden]{display:none}
-#p-record{min-height:calc(100vh - 11.85rem);min-height:calc(100dvh - 11.85rem);display:flex;flex-direction:column;justify-content:center;align-items:center}
-#rec{display:block;width:11rem;height:11rem;margin:0 0 1.5rem;padding:1rem;border:0;border-radius:50%;background:var(--green);color:var(--dark);font-weight:800;font-size:1.1rem;box-shadow:0 0 0 .8rem rgba(57,255,20,.16),0 0 0 1.7rem rgba(0,240,255,.08),0 0 3rem rgba(57,255,20,.6)}
+#p-record{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;align-items:center}
+#rec{display:block;width:11rem;height:11rem;margin:4.5rem 0 1.5rem;padding:1rem;border:0;border-radius:50%;background:var(--green);color:var(--dark);font-weight:800;font-size:1.1rem;box-shadow:0 0 0 .8rem rgba(57,255,20,.16),0 0 0 1.7rem rgba(0,240,255,.08),0 0 3rem rgba(57,255,20,.6)}
 #rec.on{background:var(--pink);box-shadow:0 0 0 .8rem rgba(255,43,214,.22),0 0 0 1.7rem rgba(255,43,214,.1),0 0 3rem var(--pink);animation:beat 1.6s ease-in-out infinite}
 @keyframes beat{50%{transform:scale(1.05)}}@media(prefers-reduced-motion:reduce){#rec.on{animation:none}}
 #status{text-align:center;min-height:3em;color:var(--mute);margin:0}#retry{display:block;margin:1rem 0 0}#retry[hidden]{display:none}
@@ -201,7 +201,7 @@ $('rec').onclick=async()=>{
 draw();show('record');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='5';
+const VER='6';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
