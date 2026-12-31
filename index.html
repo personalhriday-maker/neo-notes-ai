@@ -212,6 +212,8 @@ function ensureNotifyPermission(){
   }
   return true
 }
+const webTimers=new Map();
+const REMIND_GAP_MS=10*60000,REMIND_COUNT=12;
 function notify(title,body,when,id){
   if(!when||when.getTime()<=Date.now())return;
   if(window.Android&&typeof window.Android.hasNotificationPermission==='function'&&!ensureNotifyPermission())return;
@@ -219,31 +221,64 @@ function notify(title,body,when,id){
     try{window.Android.scheduleNotification(String(id),title,body,when.getTime());return}catch{}
   }
   if('Notification' in window){
-    Notification.requestPermission().then(p=>{if(p==='granted')setTimeout(()=>new Notification(title,{body}),when.getTime()-Date.now())});
+    const prev=webTimers.get(String(id));if(prev)clearTimeout(prev);
+    const delay=when.getTime()-Date.now();
+    if(delay>0&&delay<2147483647){
+      Notification.requestPermission().then(p=>{
+        if(p==='granted'){
+          const tid=setTimeout(()=>{webTimers.delete(String(id));new Notification(title,{body})},delay);
+          webTimers.set(String(id),tid);
+        }
+      });
+    }
   }
 }
-function taskAlarmId(text,when){return 'task_'+encodeURIComponent(text).slice(0,30)+'_'+when.getTime()}
+function taskAlarmId(text,when,n){return 'task_'+encodeURIComponent(text).slice(0,30)+'_'+when.getTime()+(n?'_r'+n:'')}
 function cancelAlarmId(id){
-  if(!id||!window.Android||typeof window.Android.cancelNotification!=='function')return;
-  try{window.Android.cancelNotification(String(id))}catch{}
+  if(!id)return;
+  const k=String(id);
+  const tid=webTimers.get(k);if(tid){clearTimeout(tid);webTimers.delete(k)}
+  if(window.Android&&typeof window.Android.cancelNotification==='function'){
+    try{window.Android.cancelNotification(k)}catch{}
+  }
 }
 function cancelTaskReminder(t){
   const text=typeof t==='string'?t:t?.task;if(!text)return;
-  if(t&&typeof t==='object'&&t.alarmId){cancelAlarmId(t.alarmId);delete t.alarmId}
+  if(t&&typeof t==='object'){
+    if(t.alarmId){cancelAlarmId(t.alarmId);delete t.alarmId}
+    if(Array.isArray(t.alarmIds)){t.alarmIds.forEach(cancelAlarmId);delete t.alarmIds}
+  }
   const when=parseTaskTime(text);
   if(when){
-    cancelAlarmId(taskAlarmId(text,when));
-    if(when.getHours()>=12){const am=new Date(when);am.setHours(when.getHours()-12);cancelAlarmId(taskAlarmId(text,am))}
+    for(let i=0;i<REMIND_COUNT;i++){
+      const d=new Date(when.getTime()+i*REMIND_GAP_MS);
+      cancelAlarmId(taskAlarmId(text,d,i));
+      if(when.getHours()>=12){const am=new Date(d);am.setHours(am.getHours()-12);cancelAlarmId(taskAlarmId(text,am,i))}
+    }
   }
 }
+function alarmIdTime(id){const m=String(id).match(/_(\d+)(?:_r\d+)?$/);return m?+m[1]:0}
 function scheduleTaskReminder(t){
   if(t&&typeof t==='object'&&t.done){cancelTaskReminder(t);return}
   const text=typeof t==='string'?t:t?.task;if(!text)return;
+  const now=Date.now();
+  if(t&&typeof t==='object'&&Array.isArray(t.alarmIds)&&t.alarmIds.some(id=>alarmIdTime(id)>now)){
+    t.alarmIds.forEach((id,i)=>{
+      const ms=alarmIdTime(id);if(ms<=now)return;
+      notify(i===0?'Neo Notes: task reminder':'Neo Notes: still pending',text,new Date(ms),id);
+    });
+    return;
+  }
   const when=parseTaskTime(text);
   if(!when)return;
-  const id=taskAlarmId(text,when);
-  if(t&&typeof t==='object')t.alarmId=id;
-  notify('Neo Notes: task reminder',text,when,id);
+  const ids=[];
+  for(let i=0;i<REMIND_COUNT;i++){
+    const d=new Date(when.getTime()+i*REMIND_GAP_MS);
+    const id=taskAlarmId(text,d,i);
+    ids.push(id);
+    notify(i===0?'Neo Notes: task reminder':'Neo Notes: still pending',text,d,id);
+  }
+  if(t&&typeof t==='object')t.alarmIds=ids;
 }
 function syncAllTaskReminders(){
   notes.forEach(n=>(n.tasks||[]).forEach(t=>{if(t.done)cancelTaskReminder(t);else scheduleTaskReminder(t)}));
@@ -332,7 +367,14 @@ function draw(){
       const delBtn=el('button','',act);delBtn.className='t-del';delBtn.title='Delete task';delBtn.setAttribute('aria-label','Delete task');
       delBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
       delBtn.onclick=()=>openDelModal(t,n);
-      c.onchange=()=>{t.done=c.checked;if(t.done)cancelTaskReminder(t);else scheduleTaskReminder(t);save('notes',notes);draw()};
+      c.onchange=()=>{
+        t.done=c.checked;
+        if(t.done)cancelTaskReminder(t);else scheduleTaskReminder(t);
+        save('notes',notes);
+        row.classList.toggle('done',t.done);
+        c.disabled=true;
+        setTimeout(draw,t.done?320:180);
+      };
     });
   }
   scheduleDailyDigest();
@@ -344,6 +386,7 @@ $('add').onclick=()=>{
   if(!m){m={manual:true,title:'Added by me',summary:'',transcript:'',tasks:[]};notes.push(m)}
   const item={task};m.tasks.unshift(item);$('new').value='';scheduleTaskReminder(item);save('notes',notes);draw();
 };
+$('new').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('add').click()}};
 
 async function toWav(blob){
   const ctx=new AudioContext(),src=await ctx.decodeAudioData(await blob.arrayBuffer());ctx.close();
@@ -426,7 +469,7 @@ draw();show('record');
 syncAllTaskReminders();scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='34';
+const VER='35';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
