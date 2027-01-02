@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private PermissionRequest pending;
     private String pendingGmailToken;
+    private String pendingGmailError;
     private long pendingGmailExp = 3600;
 
     public class Bridge {
@@ -158,7 +159,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 super.onPageFinished(v, url);
-                deliverPendingGmailToken();
+                deliverPendingGmail();
             }
 
             @Override
@@ -236,24 +237,40 @@ public class MainActivity extends Activity {
             if (intent == null || intent.getData() == null) return;
             Uri u = intent.getData();
             if (!"neonotes".equals(u.getScheme()) || !"oauth".equals(u.getHost())) return;
+            String err = u.getQueryParameter("error");
+            if (err != null && err.length() > 0) {
+                pendingGmailToken = null;
+                pendingGmailError = err;
+                deliverPendingGmail();
+                return;
+            }
             String token = u.getQueryParameter("access_token");
             String exp = u.getQueryParameter("expires_in");
             if (token == null || token.length() == 0) return;
+            pendingGmailError = null;
             pendingGmailToken = token;
             try {
                 pendingGmailExp = Long.parseLong(exp == null ? "3600" : exp);
             } catch (Exception e) {
                 pendingGmailExp = 3600;
             }
-            deliverPendingGmailToken();
+            deliverPendingGmail();
         } catch (Exception e) {
             Log.e(TAG, "oauth intent failed: " + e);
         }
     }
 
-    private void deliverPendingGmailToken() {
+    private void deliverPendingGmail() {
         try {
-            if (pendingGmailToken == null || web == null) return;
+            if (web == null) return;
+            if (pendingGmailError != null) {
+                String err = pendingGmailError;
+                pendingGmailError = null;
+                web.evaluateJavascript("window.__onNativeGmailError && window.__onNativeGmailError("
+                        + org.json.JSONObject.quote(err) + ")", null);
+                return;
+            }
+            if (pendingGmailToken == null) return;
             String token = pendingGmailToken;
             pendingGmailToken = null;
             String js = "window.__onNativeGmailToken && window.__onNativeGmailToken("

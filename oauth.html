@@ -13,7 +13,8 @@
     location.replace('neonotes://oauth?access_token='+encodeURIComponent(token)+'&expires_in='+encodeURIComponent(exp));
     msg.textContent='Returning to Neo Notes…';
   }else if(err){
-    msg.textContent='Google sign-in was cancelled: '+err;
+    location.replace('neonotes://oauth?error='+encodeURIComponent(err));
+    msg.textContent='Returning to Neo Notes…';
   }else{
     msg.textContent='No sign-in token found. Please start again from Neo Notes.';
   }

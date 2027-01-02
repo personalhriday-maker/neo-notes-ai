@@ -140,6 +140,7 @@ nav button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 nav button:active:not(:disabled){transform:translateY(2px);box-shadow:none}
 nav button[aria-pressed=true]{background:linear-gradient(180deg,#8aff6b,var(--green));color:var(--dark);box-shadow:0 3px 0 #1b9900,0 0 1rem rgba(57,255,20,.4),inset 0 1px 0 rgba(255,255,255,.55)}
 #gmailstate,#wastate{display:block;margin-top:.4rem;font-size:.76rem;line-height:1.4;color:var(--mute)}
+#gmailstate.warn{color:#ffd84d;font-weight:600}
 .toggle-row{display:flex;align-items:center;gap:.5rem;margin-top:.75rem;font-size:.82rem;color:#e5e2f7}
 </style></head><body>
 <h1>Neo Notes AI</h1>
@@ -539,7 +540,7 @@ draw();show('record');
 syncAllTaskReminders();scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='50';
+const VER='51';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
@@ -560,9 +561,59 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdat
 // --- Auto tasks from Gmail and WhatsApp ---
 const GMAIL_SCOPE='https://www.googleapis.com/auth/gmail.readonly';
 let gmailClient=null,gmailScanning=false,waScanning=false;
-const setGmailState=t=>{const e=$('gmailstate');if(e)e.textContent=t};
+const setGmailState=(t,warn)=>{const e=$('gmailstate');if(e){e.textContent=t;e.classList.toggle('warn',!!warn)}};
 const setWaState=t=>{const e=$('wastate');if(e)e.textContent=t};
+const GMAIL_FRESH_MARGIN=10*60*1000,GMAIL_RETRY_GAP=15*60*1000;
+let gmailAwaitingRefresh=false,gmailRefreshTimer=null;
 function getGmailToken(){const a=load('gmailAuth',null);return a&&a.token&&a.exp>Date.now()+30000?a.token:''}
+function gmailWasOn(){const a=load('gmailAuth',null);return !!(a&&a.token)||load('gmailWasOn',false)===true}
+function setGmailBtn(){const b=$('gmailconnect');if(b)b.textContent=gmailWasOn()?'Reconnect Gmail':'Connect Gmail'}
+const GMAIL_EXPIRED_MSG='Gmail is disconnected. Your sign-in expired. Tap Reconnect Gmail to sign in again.';
+function refreshGmailUi(){
+  setGmailBtn();
+  if(getGmailToken())return true;
+  if(gmailAwaitingRefresh){setGmailState('Refreshing Gmail sign-in...');return false}
+  if(gmailWasOn()){setGmailState(GMAIL_EXPIRED_MSG,true);return false}
+  if(!($('gclientid').value||'').trim()){setGmailState('Gmail is not connected. Paste a Google OAuth Client ID, then tap Connect Gmail.');return false}
+  setGmailState('Gmail is not connected. Tap Connect Gmail to sign in.');return false
+}
+function gmailConnected(token,expiresIn){
+  gmailAwaitingRefresh=false;clearTimeout(gmailRefreshTimer);
+  save('gmailAuth',{token,exp:Date.now()+(Number(expiresIn||3600)*1000)});
+  save('gmailWasOn',true);save('gmailRefreshFails',0);
+  setGmailBtn();setGmailState('Gmail connected. Scanning recent emails...');
+}
+function gmailAuthFailed(msg){
+  gmailAwaitingRefresh=false;clearTimeout(gmailRefreshTimer);
+  save('gmailAuth','');setGmailBtn();setGmailState(msg||GMAIL_EXPIRED_MSG,true);
+}
+function gmailAuthUrl(cid,prompt){
+  const redirect=location.origin+location.pathname.replace(/[^/]*$/,'')+'oauth.html';
+  return 'https://accounts.google.com/o/oauth2/v2/auth?client_id='+encodeURIComponent(cid)+'&redirect_uri='+encodeURIComponent(redirect)+'&response_type=token&scope='+encodeURIComponent(GMAIL_SCOPE)+'&include_granted_scopes=true&prompt='+prompt;
+}
+function tryAutoRefreshGmail(){
+  if(gmailAwaitingRefresh)return false;
+  const cid=($('gclientid').value||'').trim(),a=load('gmailAuth',null);
+  if(!cid||!a||!a.token)return false;
+  if(load('autoscan',true)===false)return false;
+  if(Number(load('gmailRefreshFails',0))>=3)return false;
+  if(a.exp-Date.now()>GMAIL_FRESH_MARGIN)return false;
+  const last=Number(load('gmailLastRefreshTry',0))||0;
+  if(Date.now()-last<GMAIL_RETRY_GAP)return false;
+  save('gmailLastRefreshTry',Date.now());
+  gmailAwaitingRefresh=true;setGmailState('Refreshing Gmail sign-in...');
+  const fail=()=>{if(!gmailAwaitingRefresh)return;gmailAwaitingRefresh=false;clearTimeout(gmailRefreshTimer);save('gmailRefreshFails',(Number(load('gmailRefreshFails',0))||0)+1);save('gmailAuth','');setGmailBtn();setGmailState(GMAIL_EXPIRED_MSG,true)};
+  if(window.Android&&typeof window.Android.startGmailAuth==='function'){
+    try{window.Android.startGmailAuth(gmailAuthUrl(cid,'none'))}catch{fail();return false}
+    gmailRefreshTimer=setTimeout(fail,180000);
+    return true
+  }
+  try{
+    ensureGmailClient().requestAccessToken({prompt:''});
+    gmailRefreshTimer=setTimeout(fail,30000);
+    return true
+  }catch(e){fail();return false}
+}
 function hasWhatsAppAccess(){try{return !!(window.Android&&typeof window.Android.hasWhatsAppNotificationAccess==='function'&&window.Android.hasWhatsAppNotificationAccess())}catch{return false}}
 function b64urlDecode(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');const pad=s.length%4;if(pad)s+='='.repeat(4-pad);const bin=atob(s);const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return new TextDecoder().decode(bytes)}
 function gmailFindText(part){
@@ -618,9 +669,11 @@ function ensureGmailClient(){
   if(!window.google||!window.google.accounts||!window.google.accounts.oauth2)throw new Error('Google sign-in script is still loading. Check your internet and try again.');
   if(gmailClient)return gmailClient;
   gmailClient=google.accounts.oauth2.initTokenClient({client_id:cid,scope:GMAIL_SCOPE,callback:async resp=>{
-    if(!resp||!resp.access_token){setGmailState('Gmail sign-in was cancelled.');return}
-    save('gmailAuth',{token:resp.access_token,exp:Date.now()+(Number(resp.expires_in||3600)*1000)});
-    setGmailState('Gmail connected. Scanning recent emails...');
+    if(!resp||!resp.access_token){
+      if(gmailAwaitingRefresh){gmailAuthFailed(GMAIL_EXPIRED_MSG);return}
+      setGmailState('Gmail sign-in was cancelled.');return
+    }
+    gmailConnected(resp.access_token,resp.expires_in);
     await gmailAutoScan(true);
   }});
   return gmailClient;
@@ -628,13 +681,13 @@ function ensureGmailClient(){
 async function gmailAutoScan(manual){
   if(gmailScanning)return;
   const tk=getGmailToken();
-  if(!tk){if(manual)setGmailState('Connect Gmail first.');return}
+  if(!tk){if(manual)refreshGmailUi();return}
   if(!$('key').value.trim()){if(manual)setGmailState('Add your Gemini API key above first.');return}
   gmailScanning=true;
   try{
     if(manual)setGmailState('Scanning Gmail...');
     const list=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=15&q='+encodeURIComponent('newer_than:2d -category:promotions -category:social -category:forums'),{headers:{Authorization:'Bearer '+tk}});
-    if(list.status===401||list.status===403){save('gmailAuth','');setGmailState('Gmail session expired. Tap Connect Gmail again.');return}
+    if(list.status===401||list.status===403){gmailAuthFailed(GMAIL_EXPIRED_MSG);return}
     if(!list.ok){let err='';try{err=(await list.json()).error.message}catch{};setGmailState('Gmail error: '+(err||list.status));return}
     const lj=await list.json();
     const msgs=(lj.messages||[]).map(m=>m.id).filter(Boolean);
@@ -682,7 +735,7 @@ async function scanWhatsAppNotifications(manual){
 }
 // settings + connection states
 $('gclientid').value=load('gclientid','');
-$('gclientid').oninput=()=>{save('gclientid',$('gclientid').value.trim());gmailClient=null};
+$('gclientid').oninput=()=>{save('gclientid',$('gclientid').value.trim());gmailClient=null;refreshGmailUi()};
 function setClientId(v){const el=$('gclientid');el.value=String(v||'').trim();el.dispatchEvent(new Event('input',{bubbles:true}));setGmailState(el.value?'Client ID pasted.':'Clipboard is empty.')}
 $('pastegcid').onclick=async()=>{
   try{const t=await navigator.clipboard.readText();if(t)setClientId(t);else setGmailState('Clipboard is empty. Copy your Client ID first.')}
@@ -693,24 +746,28 @@ $('pastegcid').onclick=async()=>{
 };
 $('autoscan').checked=load('autoscan',true)!==false;
 $('autoscan').onchange=()=>save('autoscan',$('autoscan').checked);
-setGmailState(getGmailToken()?'Gmail connected. Auto-scan is on while the app is open.':'Not connected. Paste a Google OAuth Client ID, then tap Connect Gmail.');
+if(getGmailToken())setGmailState('Gmail connected. Auto-scan is on while the app is open.');
+else refreshGmailUi();
+tryAutoRefreshGmail();
 if(window.Android&&typeof window.Android.getWhatsAppMessages==='function')setWaState(hasWhatsAppAccess()?'WhatsApp real-time tracking is on. Incoming messages are added to To-do automatically.':'Tap Enable real-time WhatsApp tracking and allow notification access for Neo Notes.');
 else setWaState('Real-time WhatsApp tracking works in the Android app only. Install the Neo Notes APK and enable WhatsApp tracking in Account.');
 window.__onNativeGmailToken=(token,expires)=>{
   if(!token)return;
-  save('gmailAuth',{token,exp:Date.now()+(Number(expires||3600)*1000)});
-  setGmailState('Gmail connected. Scanning recent emails...');
+  gmailConnected(token,expires);
   gmailAutoScan(true);
+};
+window.__onNativeGmailError=(err)=>{
+  if(gmailAwaitingRefresh){gmailAuthFailed(GMAIL_EXPIRED_MSG);return}
+  setGmailState('Google sign-in did not finish'+(err?' ('+err+')':'')+'. Tap Connect Gmail to try again.',true);
 };
 $('gmailconnect').onclick=()=>{
   try{
     const cid=($('gclientid').value||'').trim();
     if(!cid)throw new Error('Paste your Google OAuth Client ID first.');
+    gmailAwaitingRefresh=false;clearTimeout(gmailRefreshTimer);
     if(window.Android&&typeof window.Android.startGmailAuth==='function'){
-      const redirect=location.origin+location.pathname.replace(/[^/]*$/,'')+'oauth.html';
-      const url='https://accounts.google.com/o/oauth2/v2/auth?client_id='+encodeURIComponent(cid)+'&redirect_uri='+encodeURIComponent(redirect)+'&response_type=token&scope='+encodeURIComponent(GMAIL_SCOPE)+'&include_granted_scopes=true&prompt=consent';
       setGmailState('Opening Google sign-in in your browser...');
-      window.Android.startGmailAuth(url);
+      window.Android.startGmailAuth(gmailAuthUrl(cid,'consent'));
       return;
     }
     setGmailState('Opening Google sign-in...');const c=ensureGmailClient();c.requestAccessToken({prompt:getGmailToken()?'':'consent'})
@@ -727,6 +784,8 @@ $('wanotify').onclick=()=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoScanTick()});
 function autoScanTick(){
   if(load('autoscan',true)===false)return;
+  if(!getGmailToken()&&gmailWasOn()&&!gmailAwaitingRefresh){refreshGmailUi();if(document.visibilityState==='visible')tryAutoRefreshGmail()}
+  else tryAutoRefreshGmail();
   if(!$('key').value.trim())return;
   const now=Date.now();
   if(getGmailToken()){
