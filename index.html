@@ -176,7 +176,8 @@ nav button[aria-pressed=true]{background:linear-gradient(180deg,#8aff6b,var(--gr
 <div class="state-row"><small id="nstate"></small><button id="enablenotify" style="margin:0">Enable notifications</button></div></div>
 <div class="card"><h3>Auto tasks (Email &amp; WhatsApp)</h3>
 <small class="hint">Scans new messages with your Gemini key and adds work assigned to you straight into To-do.</small>
-<p><label>Google OAuth Client ID<input id="gclientid" placeholder="xxxxx.apps.googleusercontent.com"></label></p>
+<p><label>Google OAuth Client ID<input id="gclientid" placeholder="xxxxx.apps.googleusercontent.com" autocapitalize="off" autocorrect="off" spellcheck="false"></label></p>
+<div class="actions" style="margin-top:-.2rem"><button id="pastegcid" class="btn-outline" type="button">Paste Client ID</button></div>
 <div class="actions"><button id="gmailconnect" class="btn-primary">Connect Gmail</button><button id="gmailscan" class="btn-outline">Scan Gmail now</button></div>
 <small id="gmailstate" class="hint"></small>
 <div class="actions" style="margin-top:.85rem"><button id="wanotify" class="btn-outline">Enable real-time WhatsApp tracking</button></div>
@@ -538,7 +539,7 @@ draw();show('record');
 syncAllTaskReminders();scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='49';
+const VER='50';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
@@ -682,6 +683,14 @@ async function scanWhatsAppNotifications(manual){
 // settings + connection states
 $('gclientid').value=load('gclientid','');
 $('gclientid').oninput=()=>{save('gclientid',$('gclientid').value.trim());gmailClient=null};
+function setClientId(v){const el=$('gclientid');el.value=String(v||'').trim();el.dispatchEvent(new Event('input',{bubbles:true}));setGmailState(el.value?'Client ID pasted.':'Clipboard is empty.')}
+$('pastegcid').onclick=async()=>{
+  try{const t=await navigator.clipboard.readText();if(t)setClientId(t);else setGmailState('Clipboard is empty. Copy your Client ID first.')}
+  catch(e){
+    const t=prompt('Paste your Google OAuth Client ID here:');
+    if(t)setClientId(t);else setGmailState('Could not read the clipboard. Tap the box and paste manually.');
+  }
+};
 $('autoscan').checked=load('autoscan',true)!==false;
 $('autoscan').onchange=()=>save('autoscan',$('autoscan').checked);
 setGmailState(getGmailToken()?'Gmail connected. Auto-scan is on while the app is open.':'Not connected. Paste a Google OAuth Client ID, then tap Connect Gmail.');
