@@ -1,5 +1,5 @@
 // Cache name version - bump when files change.
-const CACHE = 'neo-notes-v38';
+const CACHE = 'neo-notes-v39';
 
 self.addEventListener('install', e => {
   self.skipWaiting();

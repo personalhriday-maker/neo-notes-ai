@@ -286,17 +286,24 @@ function cancelAlarmId(id){
     try{window.Android.cancelNotification(k)}catch{}
   }
 }
+// Reminder alarm ids and base time are kept on this device only, so cloud sync never resets them.
+let reminderState=load('reminders',{});if(!reminderState||typeof reminderState!=='object'||Array.isArray(reminderState))reminderState={};
+function saveReminderState(){save('reminders',reminderState)}
+function taskReminderIds(text){const r=reminderState[text];return r&&Array.isArray(r.ids)?r.ids:[]}
 function cancelTaskReminder(t){
   const text=typeof t==='string'?t:t?.task;if(!text)return;
+  const legacy=[];
   if(t&&typeof t==='object'){
-    if(t.alarmId){cancelAlarmId(t.alarmId);delete t.alarmId}
-    if(Array.isArray(t.alarmIds)){t.alarmIds.forEach(cancelAlarmId);delete t.alarmIds}
+    if(t.alarmId){legacy.push(t.alarmId);delete t.alarmId}
+    if(Array.isArray(t.alarmIds)){legacy.push(...t.alarmIds);delete t.alarmIds}
+    if('remindVersion' in t)delete t.remindVersion;
   }
+  legacy.concat(taskReminderIds(text)).forEach(cancelAlarmId);
+  if(reminderState[text]){delete reminderState[text];saveReminderState()}
   const when=parseTaskTime(text);
   if(when){
-    const cancelAt=(d,i)=>{cancelAlarmId(taskAlarmId(text,d,i));if(when.getHours()>=12){const am=new Date(d);am.setHours(am.getHours()-12);cancelAlarmId(taskAlarmId(text,am,i))}};
-    for(let i=0;i<REMIND_COUNT;i++)cancelAt(new Date(when.getTime()+REMIND_DELAY_MS+i*REMIND_GAP_MS),i);
     // Also clear any notifications scheduled by the old 10-minute reminder schedule.
+    const cancelAt=(d,i)=>{cancelAlarmId(taskAlarmId(text,d,i));if(when.getHours()>=12){const am=new Date(d);am.setHours(am.getHours()-12);cancelAlarmId(taskAlarmId(text,am,i))}};
     for(let i=0;i<12;i++)cancelAt(new Date(when.getTime()+i*10*60000),i);
   }
 }
@@ -305,18 +312,26 @@ function scheduleTaskReminder(t){
   if(t&&typeof t==='object'&&t.done){cancelTaskReminder(t);return}
   const text=typeof t==='string'?t:t?.task;if(!text)return;
   const now=Date.now();
-  if(t&&typeof t==='object'&&t.remindVersion===REMIND_VERSION&&Array.isArray(t.alarmIds)&&t.alarmIds.some(id=>alarmIdTime(id)>now)){
-    t.alarmIds.forEach((id,i)=>{
+  const when=parseTaskTime(text);
+  const dueBase=when?when.getTime()+REMIND_DELAY_MS:0;
+  const entry=reminderState[text];
+  const legacyIds=(t&&typeof t==='object'&&Array.isArray(t.alarmIds))?t.alarmIds:[];
+  const future=entry&&entry.ver===REMIND_VERSION&&Array.isArray(entry.ids)?entry.ids.filter(id=>alarmIdTime(id)>now):[];
+  const baseOk=typeof entry?.base==='number'&&(!when||Math.abs(entry.base-dueBase)<1000);
+  if(future.length&&baseOk){
+    future.forEach((id,i)=>{
       const ms=alarmIdTime(id);if(ms<=now)return;
       notify(i===0?'Neo Notes: task not completed':'Neo Notes: still pending',text+(i===0?' (still not completed after 30 min)':''),new Date(ms),id);
     });
+    if(legacyIds.length){legacyIds.forEach(cancelAlarmId);if(t&&typeof t==='object'){delete t.alarmIds;delete t.remindVersion}}
     return;
   }
-  // Drop timers from the old reminder schedule before rescheduling.
-  if(t&&typeof t==='object'&&Array.isArray(t.alarmIds)){t.alarmIds.forEach(cancelAlarmId);delete t.alarmIds}
-  const when=parseTaskTime(text);
+  // Drop timers from the old schedule before rescheduling.
+  if(legacyIds.length){legacyIds.forEach(cancelAlarmId);if(t&&typeof t==='object'){delete t.alarmIds;delete t.remindVersion}}
+  if(entry&&Array.isArray(entry.ids))entry.ids.forEach(cancelAlarmId);
   // Base time: 30 minutes after the due time. If the task has no due time, use 30 minutes after it was added.
-  let firstReminder=when?when.getTime()+REMIND_DELAY_MS:((t&&typeof t==='object'&&t.addedAt?t.addedAt:now)+REMIND_DELAY_MS);
+  const addedAtNum=(t&&typeof t==='object'&&typeof t.addedAt==='number'&&t.addedAt>0)?t.addedAt:0;
+  let firstReminder=when?dueBase:((entry&&typeof entry.base==='number')?entry.base:(addedAtNum||now)+REMIND_DELAY_MS);
   // If the base time is already past, move to the next 30-minute slot.
   if(firstReminder<=now)firstReminder+=Math.floor((now-firstReminder)/REMIND_GAP_MS+1)*REMIND_GAP_MS;
   const ids=[];
@@ -327,7 +342,8 @@ function scheduleTaskReminder(t){
     ids.push(id);
     notify(i===0?'Neo Notes: task not completed':'Neo Notes: still pending',text+(i===0?' (still not completed after 30 min)':''),d,id);
   }
-  if(t&&typeof t==='object'){t.alarmIds=ids;t.remindVersion=REMIND_VERSION}
+  reminderState[text]={ver:REMIND_VERSION,base:firstReminder,ids};
+  saveReminderState();
 }
 function syncAllTaskReminders(){
   notes.forEach(n=>(n.tasks||[]).forEach(t=>{if(t.done)cancelTaskReminder(t);else scheduleTaskReminder(t)}));
@@ -546,7 +562,7 @@ draw();show('record');
 syncAllTaskReminders();scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='57';
+const VER='58';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
