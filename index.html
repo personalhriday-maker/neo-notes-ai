@@ -72,9 +72,10 @@ summary{color:var(--blue);cursor:pointer;padding:.2rem 0;font-weight:600;font-si
 #todos h3{font-size:.72rem;font-weight:600;text-transform:none;letter-spacing:.03em;color:#7b869c;margin:.72rem .95rem .18rem}
 #todos h3:first-child{margin-top:.55rem}
 #todos>p{margin:.8rem .95rem;color:#7b869c;font-size:.85rem}
-.task{display:flex;align-items:center;gap:.65rem;padding:.68rem .75rem .68rem .95rem;border:0;border-bottom:1px solid #edf0f6;border-radius:0;background:#fff;margin:0;box-shadow:none;transition:background .15s ease}
-.task:hover{transform:none;box-shadow:none;background:#f8faff}
-.task.done{border-left-color:transparent}
+.task{display:flex;align-items:center;gap:.65rem;padding:.68rem .75rem .68rem .95rem;border:0;border-bottom:1px solid #edf0f6;border-radius:0;background:#fffbe6;margin:0;box-shadow:none;transition:background .15s ease}
+.task:hover{transform:none;box-shadow:none;background:#fff4c2}
+.task.done{border-left-color:transparent;background:#e9f9ee}
+.task.done:hover{background:#dcf5e5}
 .task input[type=checkbox]{appearance:none;-webkit-appearance:none;width:1.38rem;height:1.38rem;min-width:1.38rem;padding:0;margin:0;border:2px solid #8a93a6;border-radius:50%;background:#fff;display:grid;place-content:center;box-shadow:none;cursor:pointer}
 .task input[type=checkbox]::before{content:'';width:.72rem;height:.72rem;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/contain no-repeat;transform:scale(0);transition:transform .14s ease}
 .task input[type=checkbox]:checked{background:#2563eb;border-color:#2563eb;box-shadow:none}
@@ -543,7 +544,7 @@ draw();show('record');
 syncAllTaskReminders();scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='54';
+const VER='56';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
