@@ -1,7 +1,7 @@
 // Service worker for Neo Notes AI.
 // It caches the app files so the app can open without a network connection.
 // Your notes, tasks and API key are not here. They stay in the browser on your device.
-const CACHE = 'neo-notes-v18';
+const CACHE = 'neo-notes-v19';
 const ASSETS = [
   './',
   './index.html',
