@@ -80,7 +80,7 @@ summary{color:var(--blue);cursor:pointer;padding:.2rem 0;font-weight:600;font-si
 .task input[type=checkbox]:checked::before{transform:scale(1)}
 .task-body{flex:1;min-width:0}
 .task .t{font-size:.93rem;font-weight:500;line-height:1.35;color:#1f2533;overflow-wrap:anywhere;letter-spacing:-.005em}
-.task.done .t{color:#98a1b3;text-decoration:line-through}
+.task.done .t{color:#98a1b3;text-decoration:none}
 .task small{display:block;margin-top:.08rem;font-size:.66rem;color:#8a94a8;line-height:1.35}
 .task-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.08rem .34rem;margin-top:.2rem;font-size:.72rem;color:#6b7890;line-height:1.3}
 .meta-item{display:inline-flex;align-items:center;gap:.24rem;white-space:nowrap}
@@ -96,20 +96,20 @@ summary{color:var(--blue);cursor:pointer;padding:.2rem 0;font-weight:600;font-si
 .task-actions .t-star.on{color:#2563eb}
 .task-actions .t-star svg{width:1.28rem;height:1.28rem}
 .task-actions .t-del.confirm{background:var(--pink);color:#fff}
-.modal-bg{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:1.2rem;background:rgba(5,4,16,.76);backdrop-filter:blur(7px);perspective:800px}
+.modal-bg{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:1.1rem;background:rgba(9,14,30,.55);backdrop-filter:blur(4px)}
 .modal-bg[hidden]{display:none}
-.modal{width:100%;max-width:24rem;background:linear-gradient(180deg,#231f4f,var(--card) 60%,#100e26);border:2px solid var(--blue);border-radius:1.3rem;padding:1.3rem;box-shadow:0 8px 0 #070616,0 20px 44px rgba(0,0,0,.72),0 0 1.6rem rgba(0,240,255,.18),inset 0 1px 0 rgba(255,255,255,.18)}
-.modal.danger{border-color:#ff3b5c;box-shadow:0 8px 0 #070616,0 20px 44px rgba(0,0,0,.72),0 0 1.6rem rgba(255,59,92,.22),inset 0 1px 0 rgba(255,255,255,.16)}
-.modal h3{margin:0 0 .5rem;font-size:1.02rem}
-.modal p{margin:.2rem 0 .8rem;color:var(--mute);font-size:.88rem;overflow-wrap:anywhere}
-.modal input{margin:.2rem 0 1rem;background:#0c0a20}
-.modal-actions{display:flex;gap:.65rem}
-.modal-actions button{flex:1;margin:0;min-height:2.55rem;border-radius:.78rem;font-weight:700}
-.m-save,.m-no{background:linear-gradient(180deg,#7dff5e,var(--green));color:var(--dark);border:2px solid var(--green);box-shadow:0 4px 0 #1b9900,inset 0 1px 0 rgba(255,255,255,.55)}
-.m-save:active,.m-no:active{box-shadow:0 1px 0 #1b9900}
-.m-cancel{background:linear-gradient(180deg,#191638,#0e0c22);color:var(--blue);border:2px solid var(--blue);box-shadow:0 4px 0 #070616,inset 0 1px 0 rgba(255,255,255,.1)}
-.m-yes{background:linear-gradient(180deg,#ff6480,#ff3b5c);color:#fff;border:2px solid #ff3b5c;box-shadow:0 4px 0 #a81430,inset 0 1px 0 rgba(255,255,255,.35)}
-.m-yes:active{box-shadow:0 1px 0 #a81430}
+.modal{width:100%;max-width:24rem;background:#fff;color:#1f2533;border:0;border-radius:1rem;padding:1.1rem 1rem 1rem;font-family:"Segoe UI","Noto Sans",system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.modal.danger{border:0;border-top:4px solid #ef4444;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.modal h3{margin:0 0 .65rem;font-size:1.12rem;font-weight:600;color:#1f2533;letter-spacing:-.01em}
+.modal p{margin:.2rem 0 .9rem;color:#5b667a;font-size:.88rem;line-height:1.45;overflow-wrap:anywhere}
+.modal textarea{display:block;width:100%;min-height:5.2rem;max-height:55vh;margin:0 0 .9rem;padding:.65rem .75rem;font:inherit;font-size:.9rem;line-height:1.45;color:#1f2533;background:#f7f9fd;border:1.5px solid #d5deec;border-radius:.65rem;resize:none;overflow-y:hidden;box-shadow:none;transition:border-color .15s ease,box-shadow .15s ease}
+.modal textarea:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+.modal-actions{display:flex;gap:.55rem;justify-content:flex-end}
+.modal-actions button{flex:0 0 auto;min-width:5.4rem;margin:0;min-height:2.4rem;padding:.45rem .9rem;border-radius:.55rem;font-weight:600;font-size:.85rem;box-shadow:none}
+.modal-actions button:active{transform:translateY(1px);box-shadow:none}
+.m-save,.m-no{background:#2563eb;color:#fff;border:1px solid #2563eb}
+.m-cancel{background:#fff;color:#2563eb;border:1px solid #cfd8e6}
+.m-yes{background:#ef4444;color:#fff;border:1px solid #ef4444}
 .due{display:inline-block;background:#e9f0ff;color:#2563eb;border-radius:.35rem;padding:.02rem .36rem;font-size:.68rem;font-weight:600;margin:.2rem .3rem 0 0;box-shadow:none}
 .add{position:static;display:flex;gap:.45rem;align-items:center;max-width:none;margin:0;padding:.5rem .75rem .7rem .95rem;background:#fff;backdrop-filter:none;border-top:1px solid #edf0f6}
 .add-plus{flex:none;width:1.4rem;height:1.4rem;display:grid;place-content:center;color:#2563eb;font-size:1.45rem;font-weight:300;line-height:1}
@@ -156,7 +156,7 @@ nav button[aria-pressed=true]{background:linear-gradient(180deg,#8aff6b,var(--gr
 </header>
 <div class="todo-sheet">
 <article id="todos"></article>
-<div class="add"><span class="add-plus" aria-hidden="true">+</span><input id="new" placeholder="Add a task" aria-label="Add a task"><button id="add">Add</button></div>
+<form class="add" id="add-form" autocomplete="off"><span class="add-plus" aria-hidden="true">+</span><input id="new" placeholder="Add a task" aria-label="Add a task" enterkeyhint="done"><button id="add" type="submit">Add</button></form>
 </div></section>
 <section id="p-account" hidden>
 <div class="card"><h3>Account</h3>
@@ -184,7 +184,7 @@ nav button[aria-pressed=true]{background:linear-gradient(180deg,#8aff6b,var(--gr
 <div id="edit-modal" class="modal-bg" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
     <h3 id="edit-title">Edit task</h3>
-    <input id="edit-input" placeholder="Update task">
+    <textarea id="edit-input" rows="2" placeholder="Type the task"></textarea>
     <div class="modal-actions"><button id="edit-cancel" class="m-cancel">Cancel</button><button id="edit-save" class="m-save">Save</button></div>
   </div>
 </div>
@@ -332,7 +332,8 @@ function addMetaItem(parent,icon,text){const s=el('span','',parent);s.className=
 function starSvg(on){return '<svg viewBox="0 0 24 24" fill="'+(on?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9Z"/></svg>'}
 let editTarget=null,delTarget=null;
 function closeModals(){$('edit-modal').hidden=true;$('del-modal').hidden=true;editTarget=null;delTarget=null}
-function openEditModal(t){editTarget=t;$('edit-input').value=t.task;$('edit-modal').hidden=false;setTimeout(()=>{$('edit-input').focus();$('edit-input').select()},30)}
+function autoGrowEdit(){const ta=$('edit-input');ta.style.height='auto';const maxH=Math.round(window.innerHeight*.5),want=ta.scrollHeight+4;ta.style.height=Math.min(want,maxH)+'px';ta.style.overflowY=want>maxH?'auto':'hidden'}
+function openEditModal(t){editTarget=t;const ta=$('edit-input');ta.value=t.task||'';$('edit-modal').hidden=false;setTimeout(()=>{ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);autoGrowEdit()},30)}
 function openDelModal(t,n){delTarget={t,n};$('del-text').textContent=t.task;$('del-modal').hidden=false}
 $('edit-cancel').onclick=closeModals;
 $('edit-save').onclick=()=>{
@@ -341,7 +342,8 @@ $('edit-save').onclick=()=>{
   cancelTaskReminder(editTarget);editTarget.task=val;if(!editTarget.done)scheduleTaskReminder(editTarget);
   closeModals();save('notes',notes);draw();
 };
-$('edit-input').onkeydown=e=>{if(e.key==='Enter')$('edit-save').click();if(e.key==='Escape')closeModals()};
+$('edit-input').oninput=autoGrowEdit;
+$('edit-input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('edit-save').click()}if(e.key==='Escape')closeModals()};
 $('del-no').onclick=closeModals;
 $('del-yes').onclick=()=>{
   if(!delTarget)return;
@@ -428,13 +430,15 @@ function draw(){
   scheduleDailyDigest();
 }
 $('find').oninput=draw;
-$('add').onclick=()=>{
-  const task=$('new').value.trim();if(!task)return;
+function addTaskFromInput(){
+  const inp=$('new'),task=inp.value.trim();
+  if(!task){inp.placeholder='Type a task first';inp.focus();return}
   let m=notes.find(n=>n.manual);
   if(!m){m={manual:true,title:'Added by me',summary:'',transcript:'',tasks:[]};notes.push(m)}
-  const item={task,addedAt:Date.now()};m.tasks.unshift(item);$('new').value='';scheduleTaskReminder(item);save('notes',notes);draw();
-};
-$('new').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('add').click()}};
+  const item={task,addedAt:Date.now()};m.tasks.unshift(item);inp.value='';inp.placeholder='Add a task';inp.blur();scheduleTaskReminder(item);save('notes',notes);draw();
+}
+$('add-form').onsubmit=e=>{e.preventDefault();addTaskFromInput()};
+$('new').oninput=()=>{if($('new').placeholder!=='Add a task')$('new').placeholder='Add a task'};
 
 async function toWav(blob){
   const ctx=new AudioContext(),src=await ctx.decodeAudioData(await blob.arrayBuffer());ctx.close();
@@ -519,7 +523,7 @@ draw();show('record');
 syncAllTaskReminders();scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='41';
+const VER='44';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
