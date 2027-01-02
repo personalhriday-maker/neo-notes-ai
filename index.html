@@ -11,6 +11,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;800&family=Noto+Sans+Bengali:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#090817;--card:#14122e;--card2:#1a173b;--ink:#f8f7ff;--mute:#a6a1c8;--line:#3f3c86;--green:#39ff14;--blue:#00f0ff;--pink:#ff2bd6;--yellow:#f6ff4d;--dark:#090817;color-scheme:dark}
@@ -138,6 +139,8 @@ nav button svg{width:1.1rem;height:1.1rem;display:block}
 nav button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 nav button:active:not(:disabled){transform:translateY(2px);box-shadow:none}
 nav button[aria-pressed=true]{background:linear-gradient(180deg,#8aff6b,var(--green));color:var(--dark);box-shadow:0 3px 0 #1b9900,0 0 1rem rgba(57,255,20,.4),inset 0 1px 0 rgba(255,255,255,.55)}
+#gmailstate,#wastate{display:block;margin-top:.4rem;font-size:.76rem;line-height:1.4;color:var(--mute)}
+.toggle-row{display:flex;align-items:center;gap:.5rem;margin-top:.75rem;font-size:.82rem;color:#e5e2f7}
 </style></head><body>
 <h1>Neo Notes AI</h1>
 <button id="update" hidden>New version ready. Tap to update.</button>
@@ -171,6 +174,15 @@ nav button[aria-pressed=true]{background:linear-gradient(180deg,#8aff6b,var(--gr
 <small class="hint">Speak normally, for example say your name and what you do. The sample is sent to Google with each recording.</small></div>
 <div class="card"><h3>Notifications</h3>
 <div class="state-row"><small id="nstate"></small><button id="enablenotify" style="margin:0">Enable notifications</button></div></div>
+<div class="card"><h3>Auto tasks (Email &amp; WhatsApp)</h3>
+<small class="hint">Scans new messages with your Gemini key and adds work assigned to you straight into To-do.</small>
+<p><label>Google OAuth Client ID<input id="gclientid" placeholder="xxxxx.apps.googleusercontent.com"></label></p>
+<div class="actions"><button id="gmailconnect" class="btn-primary">Connect Gmail</button><button id="gmailscan" class="btn-outline">Scan Gmail now</button></div>
+<small id="gmailstate" class="hint"></small>
+<div class="actions" style="margin-top:.85rem"><button id="wanotify" class="btn-outline">Enable real-time WhatsApp tracking</button></div>
+<small id="wastate" class="hint"></small>
+<label class="toggle-row"><input id="autoscan" type="checkbox"> Auto-scan while app is open</label>
+</div>
 <div class="card"><h3>Sync (phone and web)</h3>
 <p><label>Sync code<input id="synccode" placeholder="Paste code from the other device"></label></p>
 <div class="actions"><button id="syncconnect">Connect</button><button id="syncnew">New code</button><small id="syncstate" style="align-self:center"></small></div>
@@ -326,7 +338,9 @@ const META_ICON={
   calendar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
   list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
   user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>',
-  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>'
+  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
+  mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/></svg>',
+  chat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-4-.9L3 21l1.9-4.7A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4Z"/></svg>'
 };
 function addMetaItem(parent,icon,text){const s=el('span','',parent);s.className='meta-item';s.insertAdjacentHTML('afterbegin',META_ICON[icon]||'');s.append(document.createTextNode(text));return s}
 function starSvg(on){return '<svg viewBox="0 0 24 24" fill="'+(on?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9Z"/></svg>'}
@@ -406,6 +420,7 @@ function draw(){
       const metaBox=el('div','',box);metaBox.className='task-meta';
       if(t.due)addMetaItem(metaBox,'calendar','Due '+t.due);
       addMetaItem(metaBox,'list',n.manual?'Tasks':(n.title||'Tasks'));
+      if(t.source)addMetaItem(metaBox,t.source==='Gmail'?'mail':'chat',t.source);
       if(t.from)addMetaItem(metaBox,'user',t.from);
       if(!t.done&&parseTaskTime(t.task))addMetaItem(metaBox,'bell','Reminder');
       const act=el('div','',row);act.className='task-actions';
@@ -523,7 +538,7 @@ draw();show('record');
 syncAllTaskReminders();scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='46';
+const VER='49';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
@@ -540,6 +555,182 @@ $('update').onclick=async()=>{
 checkUpdate();
 setInterval(checkUpdate,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+
+// --- Auto tasks from Gmail and WhatsApp ---
+const GMAIL_SCOPE='https://www.googleapis.com/auth/gmail.readonly';
+let gmailClient=null,gmailScanning=false,waScanning=false;
+const setGmailState=t=>{const e=$('gmailstate');if(e)e.textContent=t};
+const setWaState=t=>{const e=$('wastate');if(e)e.textContent=t};
+function getGmailToken(){const a=load('gmailAuth',null);return a&&a.token&&a.exp>Date.now()+30000?a.token:''}
+function hasWhatsAppAccess(){try{return !!(window.Android&&typeof window.Android.hasWhatsAppNotificationAccess==='function'&&window.Android.hasWhatsAppNotificationAccess())}catch{return false}}
+function b64urlDecode(s){s=String(s).replace(/-/g,'+').replace(/_/g,'/');const pad=s.length%4;if(pad)s+='='.repeat(4-pad);const bin=atob(s);const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));return new TextDecoder().decode(bytes)}
+function gmailFindText(part){
+  if(!part)return '';
+  if(part.mimeType==='text/plain'&&part.body&&part.body.data)return b64urlDecode(part.body.data);
+  if(part.parts){for(const p of part.parts){const t=gmailFindText(p);if(t&&t.trim())return t}}
+  if(part.mimeType==='text/html'&&part.body&&part.body.data)return b64urlDecode(part.body.data).replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ');
+  return '';
+}
+function gmailHeader(msg,name){const h=((msg.payload&&msg.payload.headers)||[]).find(x=>String(x.name).toLowerCase()===name.toLowerCase());return h?h.value:''}
+async function extractAssignedTasks(text,sourceLabel){
+  const key=$('key').value.trim();
+  if(!key)throw new Error('Add your Gemini API key in Account first.');
+  const me=($('me').value||'').trim();
+  const prompt=`You read one ${sourceLabel} and extract only tasks assigned to the app user${me?' (user name: '+me+')':''}. A task counts only if someone asks the user to do something or assigns work to the user. Ignore newsletters, promotions, OTPs, security alerts and tasks meant for other people. Return JSON only: {"tasks":[{"task":"short clear action","due":"date or time if mentioned, else empty","from":"sender name"}]}. Write "task" in ${$('lang').value}. If nothing is assigned to the user, return {"tasks":[]}. Never invent tasks.`;
+  const bodyText=String(text||'').slice(0,7000);
+  let res,json;
+  for(const model of ['gemini-3.5-flash-lite','gemini-3.8-flash']){
+    res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
+      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({contents:[{parts:[{text:prompt+'\n\nMessage:\n'+bodyText}]}],generationConfig:{responseMimeType:'application/json'}})});
+    json=await res.json();
+    if(res.ok)break;
+  }
+  if(!res.ok)throw new Error((json&&json.error&&json.error.message)||('Gemini error '+res.status));
+  if(!json.candidates||!json.candidates.length)throw new Error('No reply from AI. Check your API key.');
+  let out;try{out=JSON.parse(json.candidates[0].content.parts.map(p=>p.text||'').join(''))}catch{return []}
+  return Array.isArray(out.tasks)?out.tasks:[];
+}
+function addImportedTasks(tasks,source,sourceId){
+  if(!Array.isArray(tasks)||!tasks.length)return 0;
+  let added=0;
+  const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const existing=new Set(notes.flatMap(n=>(n.tasks||[]).map(t=>norm(t.task))));
+  let m=notes.find(n=>n.manual);
+  if(!m){m={manual:true,title:'Added by me',summary:'',transcript:'',tasks:[]};notes.push(m)}
+  for(const raw of tasks){
+    const it=typeof raw==='string'?{task:raw}:raw;
+    const text=String(it&&it.task||'').trim();
+    if(!text||existing.has(norm(text)))continue;
+    const item={task:text,addedAt:Date.now(),source};
+    if(it.due)item.due=String(it.due).trim();
+    if(it.from)item.from=String(it.from).trim();
+    if(sourceId)item.sourceId=String(sourceId);
+    m.tasks.unshift(item);scheduleTaskReminder(item);existing.add(norm(text));added++;
+  }
+  if(added){save('notes',notes);draw()}
+  return added;
+}
+function ensureGmailClient(){
+  const cid=($('gclientid').value||'').trim();
+  if(!cid)throw new Error('Paste your Google OAuth Client ID first.');
+  if(!window.google||!window.google.accounts||!window.google.accounts.oauth2)throw new Error('Google sign-in script is still loading. Check your internet and try again.');
+  if(gmailClient)return gmailClient;
+  gmailClient=google.accounts.oauth2.initTokenClient({client_id:cid,scope:GMAIL_SCOPE,callback:async resp=>{
+    if(!resp||!resp.access_token){setGmailState('Gmail sign-in was cancelled.');return}
+    save('gmailAuth',{token:resp.access_token,exp:Date.now()+(Number(resp.expires_in||3600)*1000)});
+    setGmailState('Gmail connected. Scanning recent emails...');
+    await gmailAutoScan(true);
+  }});
+  return gmailClient;
+}
+async function gmailAutoScan(manual){
+  if(gmailScanning)return;
+  const tk=getGmailToken();
+  if(!tk){if(manual)setGmailState('Connect Gmail first.');return}
+  if(!$('key').value.trim()){if(manual)setGmailState('Add your Gemini API key above first.');return}
+  gmailScanning=true;
+  try{
+    if(manual)setGmailState('Scanning Gmail...');
+    const list=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=15&q='+encodeURIComponent('newer_than:2d -category:promotions -category:social -category:forums'),{headers:{Authorization:'Bearer '+tk}});
+    if(list.status===401||list.status===403){save('gmailAuth','');setGmailState('Gmail session expired. Tap Connect Gmail again.');return}
+    if(!list.ok){let err='';try{err=(await list.json()).error.message}catch{};setGmailState('Gmail error: '+(err||list.status));return}
+    const lj=await list.json();
+    const msgs=(lj.messages||[]).map(m=>m.id).filter(Boolean);
+    const done=load('gmailDone',[]);
+    const todo=msgs.filter(id=>!done.includes(id)).slice(0,manual?8:5);
+    let added=0,scanned=0;
+    for(const id of todo){
+      try{
+        const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+encodeURIComponent(id)+'?format=full',{headers:{Authorization:'Bearer '+tk}});
+        if(!r.ok)continue;
+        const msg=await r.json();
+        const sender=gmailHeader(msg,'From'),subject=gmailHeader(msg,'Subject'),date=gmailHeader(msg,'Date');
+        const body=gmailFindText(msg.payload)||(msg.snippet||'');
+        const content='From: '+sender+'\nDate: '+date+'\nSubject: '+subject+'\n\n'+body;
+        let tasks=await extractAssignedTasks(content,'email');
+        const cleanSender=sender.replace(/<[^>]+>/g,'').replace(/"/g,'').trim();
+        tasks=tasks.map(t=>({...t,from:t.from||cleanSender}));
+        added+=addImportedTasks(tasks,'Gmail',id);
+        done.push(id);scanned++;
+        save('gmailDone',done.slice(-400));
+      }catch(e){setGmailState('Gmail scan issue: '+e.message);break}
+    }
+    save('gmailDone',done.slice(-400));
+    if(added)setGmailState('Added '+added+' task'+(added===1?'':'s')+' from Gmail.');
+    else setGmailState(scanned?('Checked '+scanned+' email'+(scanned===1?'':'s')+'. No new assigned tasks.'):'No new emails to scan.');
+  }catch(e){setGmailState('Gmail scan failed: '+e.message)}
+  finally{gmailScanning=false}
+}
+async function scanWhatsAppNotifications(manual){
+  if(waScanning)return;
+  if(!(window.Android&&typeof window.Android.getWhatsAppMessages==='function')){if(manual)setWaState('Real-time WhatsApp tracking works in the Android app. Install the Neo Notes APK, open Account and enable it there.');return}
+  if(!hasWhatsAppAccess()){if(manual)setWaState('Tap Enable real-time WhatsApp tracking and allow notification access for Neo Notes.');return}
+  if(!$('key').value.trim()){if(manual)setWaState('Add your Gemini API key above first.');return}
+  let list=[];try{list=JSON.parse(window.Android.getWhatsAppMessages()||'[]')}catch{}
+  if(!Array.isArray(list)||!list.length){if(manual)setWaState('No new WhatsApp notifications to scan.');return}
+  waScanning=true;
+  try{
+    setWaState('Scanning '+list.length+' WhatsApp notification'+(list.length===1?'':'s')+'...');
+    const txt=list.map(m=>(m.from||'WhatsApp')+': '+(m.text||'')).join('\n').slice(-8000);
+    let tasks=await extractAssignedTasks(txt,'WhatsApp message');
+    const n=addImportedTasks(tasks,'WhatsApp');
+    setWaState(n?('Added '+n+' task'+(n===1?'':'s')+' from WhatsApp.'):'No new assigned tasks in WhatsApp.');
+  }catch(e){setWaState('WhatsApp scan failed: '+e.message)}
+  finally{waScanning=false}
+}
+// settings + connection states
+$('gclientid').value=load('gclientid','');
+$('gclientid').oninput=()=>{save('gclientid',$('gclientid').value.trim());gmailClient=null};
+$('autoscan').checked=load('autoscan',true)!==false;
+$('autoscan').onchange=()=>save('autoscan',$('autoscan').checked);
+setGmailState(getGmailToken()?'Gmail connected. Auto-scan is on while the app is open.':'Not connected. Paste a Google OAuth Client ID, then tap Connect Gmail.');
+if(window.Android&&typeof window.Android.getWhatsAppMessages==='function')setWaState(hasWhatsAppAccess()?'WhatsApp real-time tracking is on. Incoming messages are added to To-do automatically.':'Tap Enable real-time WhatsApp tracking and allow notification access for Neo Notes.');
+else setWaState('Real-time WhatsApp tracking works in the Android app only. Install the Neo Notes APK and enable WhatsApp tracking in Account.');
+window.__onNativeGmailToken=(token,expires)=>{
+  if(!token)return;
+  save('gmailAuth',{token,exp:Date.now()+(Number(expires||3600)*1000)});
+  setGmailState('Gmail connected. Scanning recent emails...');
+  gmailAutoScan(true);
+};
+$('gmailconnect').onclick=()=>{
+  try{
+    const cid=($('gclientid').value||'').trim();
+    if(!cid)throw new Error('Paste your Google OAuth Client ID first.');
+    if(window.Android&&typeof window.Android.startGmailAuth==='function'){
+      const redirect=location.origin+location.pathname.replace(/[^/]*$/,'')+'oauth.html';
+      const url='https://accounts.google.com/o/oauth2/v2/auth?client_id='+encodeURIComponent(cid)+'&redirect_uri='+encodeURIComponent(redirect)+'&response_type=token&scope='+encodeURIComponent(GMAIL_SCOPE)+'&include_granted_scopes=true&prompt=consent';
+      setGmailState('Opening Google sign-in in your browser...');
+      window.Android.startGmailAuth(url);
+      return;
+    }
+    setGmailState('Opening Google sign-in...');const c=ensureGmailClient();c.requestAccessToken({prompt:getGmailToken()?'':'consent'})
+  }catch(e){setGmailState(e.message)}
+};
+$('gmailscan').onclick=()=>gmailAutoScan(true);
+$('wanotify').onclick=()=>{
+  if(window.Android&&typeof window.Android.openWhatsAppNotificationAccess==='function'){
+    window.Android.openWhatsAppNotificationAccess();
+    setWaState('Allow notification access for Neo Notes, then come back to the app.');
+    setTimeout(()=>{if(hasWhatsAppAccess()){setWaState('WhatsApp real-time tracking is on. Incoming messages are added to To-do automatically.');scanWhatsAppNotifications(false)}},1800);
+  }else setWaState('Real-time WhatsApp tracking works in the Android app only. Install the Neo Notes APK and enable WhatsApp tracking in Account.');
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoScanTick()});
+function autoScanTick(){
+  if(load('autoscan',true)===false)return;
+  if(!$('key').value.trim())return;
+  const now=Date.now();
+  if(getGmailToken()){
+    const last=Number(load('lastGmailAuto',0))||0;
+    if(now-last>=60000){save('lastGmailAuto',now);gmailAutoScan(false)}
+  }
+  if(window.Android&&typeof window.Android.getWhatsAppMessages==='function'&&hasWhatsAppAccess()){
+    const last=Number(load('lastWaAuto',0))||0;
+    if(now-last>=15000){save('lastWaAuto',now);scanWhatsAppNotifications(false)}
+  }
+}
+setInterval(autoScanTick,15000);
+setTimeout(autoScanTick,4000);
 
 // --- Cloud sync (Supabase) ---
 let sb=null,syncChannel=null,syncPoll=null,applyingRemote=false,pushTimer=null,lastPushed=null,suppressPush=false,syncReady=false;

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Neo Notes sign-in</title>
+<style>body{margin:0;min-height:100vh;display:georgia;display:flex;align-items:center;justify-content:center;background:#090817;color:#f8f7ff;font:16px/1.5 system-ui,sans-serif;padding:1.5rem;text-align:center}</style>
+</head><body><p id="msg">Finishing Google sign-in…</p>
+<script>
+(function(){
+  var p=new URLSearchParams(location.hash.slice(1));
+  var token=p.get('access_token');
+  var err=p.get('error');
+  var msg=document.getElementById('msg');
+  if(token){
+    var exp=p.get('expires_in')||'3600';
+    location.replace('neonotes://oauth?access_token='+encodeURIComponent(token)+'&expires_in='+encodeURIComponent(exp));
+    msg.textContent='Returning to Neo Notes…';
+  }else if(err){
+    msg.textContent='Google sign-in was cancelled: '+err;
+  }else{
+    msg.textContent='No sign-in token found. Please start again from Neo Notes.';
+  }
+})();
+</script></body></html>

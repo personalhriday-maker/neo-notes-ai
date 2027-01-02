@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -26,6 +27,8 @@ public class MainActivity extends Activity {
     private static final int NOTIFY_REQ = 2;
     private WebView web;
     private PermissionRequest pending;
+    private String pendingGmailToken;
+    private long pendingGmailExp = 3600;
 
     public class Bridge {
         @JavascriptInterface
@@ -91,6 +94,51 @@ public class MainActivity extends Activity {
             }
             return true;
         }
+
+        @JavascriptInterface
+        public String getWhatsAppMessages() {
+            try {
+                SharedPreferences sp = getSharedPreferences(WhatsAppListener.PREFS, MODE_PRIVATE);
+                String s = sp.getString(WhatsAppListener.KEY, "[]");
+                sp.edit().putString(WhatsAppListener.KEY, "[]").apply();
+                return s;
+            } catch (Exception e) {
+                return "[]";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean hasWhatsAppNotificationAccess() {
+            try {
+                String flat = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+                if (flat == null) return false;
+                return flat.contains(getPackageName() + "/" + WhatsAppListener.class.getName()) || flat.contains(getPackageName());
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void startGmailAuth(String url) {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception e) {
+                Log.e(TAG, "gmail auth failed: " + e);
+            }
+        }
+
+        @JavascriptInterface
+        public void openWhatsAppNotificationAccess() {
+            try {
+                Intent i = new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception e) {
+                Log.e(TAG, "open notification access failed: " + e);
+            }
+        }
     }
 
     @Override
@@ -107,6 +155,12 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
 
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                super.onPageFinished(v, url);
+                deliverPendingGmailToken();
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
@@ -167,6 +221,47 @@ public class MainActivity extends Activity {
         setContentView(web);
         if (b != null) web.restoreState(b);
         if (web.getUrl() == null) web.loadUrl(URL);
+        handleOAuthIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleOAuthIntent(intent);
+    }
+
+    private void handleOAuthIntent(Intent intent) {
+        try {
+            if (intent == null || intent.getData() == null) return;
+            Uri u = intent.getData();
+            if (!"neonotes".equals(u.getScheme()) || !"oauth".equals(u.getHost())) return;
+            String token = u.getQueryParameter("access_token");
+            String exp = u.getQueryParameter("expires_in");
+            if (token == null || token.length() == 0) return;
+            pendingGmailToken = token;
+            try {
+                pendingGmailExp = Long.parseLong(exp == null ? "3600" : exp);
+            } catch (Exception e) {
+                pendingGmailExp = 3600;
+            }
+            deliverPendingGmailToken();
+        } catch (Exception e) {
+            Log.e(TAG, "oauth intent failed: " + e);
+        }
+    }
+
+    private void deliverPendingGmailToken() {
+        try {
+            if (pendingGmailToken == null || web == null) return;
+            String token = pendingGmailToken;
+            pendingGmailToken = null;
+            String js = "window.__onNativeGmailToken && window.__onNativeGmailToken("
+                    + org.json.JSONObject.quote(token) + "," + pendingGmailExp + ")";
+            web.evaluateJavascript(js, null);
+        } catch (Exception e) {
+            Log.e(TAG, "deliver token failed: " + e);
+        }
     }
 
     @Override

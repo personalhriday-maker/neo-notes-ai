@@ -81,8 +81,8 @@ def main():
         "--java", gen,
         "--min-sdk-version", "24",
         "--target-sdk-version", "35",
-        "--version-code", "4",
-        "--version-name", "1.3",
+        "--version-code", "7",
+        "--version-name", "1.6",
         "--auto-add-overlay",
     ])
 
