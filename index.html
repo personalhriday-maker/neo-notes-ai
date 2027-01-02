@@ -540,7 +540,7 @@ draw();show('record');
 syncAllTaskReminders();scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='51';
+const VER='52';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
@@ -582,14 +582,23 @@ function gmailConnected(token,expiresIn){
   save('gmailAuth',{token,exp:Date.now()+(Number(expiresIn||3600)*1000)});
   save('gmailWasOn',true);save('gmailRefreshFails',0);
   setGmailBtn();setGmailState('Gmail connected. Scanning recent emails...');
+  fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile',{headers:{Authorization:'Bearer '+token}})
+    .then(r=>r.json()).then(j=>{if(j&&j.emailAddress)save('gmailEmail',j.emailAddress)}).catch(()=>{});
 }
 function gmailAuthFailed(msg){
   gmailAwaitingRefresh=false;clearTimeout(gmailRefreshTimer);
   save('gmailAuth','');setGmailBtn();setGmailState(msg||GMAIL_EXPIRED_MSG,true);
 }
+function gmailRefreshFailed(){
+  gmailAwaitingRefresh=false;clearTimeout(gmailRefreshTimer);
+  save('gmailRefreshFails',(Number(load('gmailRefreshFails',0))||0)+1);
+  if(getGmailToken()){setGmailBtn();setGmailState('Could not renew Gmail sign-in. Tap Reconnect Gmail before it expires.',true);return}
+  save('gmailAuth','');setGmailBtn();setGmailState(GMAIL_EXPIRED_MSG,true);
+}
 function gmailAuthUrl(cid,prompt){
   const redirect=location.origin+location.pathname.replace(/[^/]*$/,'')+'oauth.html';
-  return 'https://accounts.google.com/o/oauth2/v2/auth?client_id='+encodeURIComponent(cid)+'&redirect_uri='+encodeURIComponent(redirect)+'&response_type=token&scope='+encodeURIComponent(GMAIL_SCOPE)+'&include_granted_scopes=true&prompt='+prompt;
+  const hint=load('gmailEmail','');
+  return 'https://accounts.google.com/o/oauth2/v2/auth?client_id='+encodeURIComponent(cid)+'&redirect_uri='+encodeURIComponent(redirect)+'&response_type=token&scope='+encodeURIComponent(GMAIL_SCOPE)+'&include_granted_scopes=true&prompt='+prompt+(hint?'&login_hint='+encodeURIComponent(hint):'');
 }
 function tryAutoRefreshGmail(){
   if(gmailAwaitingRefresh)return false;
@@ -602,7 +611,7 @@ function tryAutoRefreshGmail(){
   if(Date.now()-last<GMAIL_RETRY_GAP)return false;
   save('gmailLastRefreshTry',Date.now());
   gmailAwaitingRefresh=true;setGmailState('Refreshing Gmail sign-in...');
-  const fail=()=>{if(!gmailAwaitingRefresh)return;gmailAwaitingRefresh=false;clearTimeout(gmailRefreshTimer);save('gmailRefreshFails',(Number(load('gmailRefreshFails',0))||0)+1);save('gmailAuth','');setGmailBtn();setGmailState(GMAIL_EXPIRED_MSG,true)};
+  const fail=()=>{if(gmailAwaitingRefresh)gmailRefreshFailed()};
   if(window.Android&&typeof window.Android.startGmailAuth==='function'){
     try{window.Android.startGmailAuth(gmailAuthUrl(cid,'none'))}catch{fail();return false}
     gmailRefreshTimer=setTimeout(fail,180000);
@@ -668,9 +677,9 @@ function ensureGmailClient(){
   if(!cid)throw new Error('Paste your Google OAuth Client ID first.');
   if(!window.google||!window.google.accounts||!window.google.accounts.oauth2)throw new Error('Google sign-in script is still loading. Check your internet and try again.');
   if(gmailClient)return gmailClient;
-  gmailClient=google.accounts.oauth2.initTokenClient({client_id:cid,scope:GMAIL_SCOPE,callback:async resp=>{
+  gmailClient=google.accounts.oauth2.initTokenClient({client_id:cid,scope:GMAIL_SCOPE,login_hint:load('gmailEmail','')||undefined,callback:async resp=>{
     if(!resp||!resp.access_token){
-      if(gmailAwaitingRefresh){gmailAuthFailed(GMAIL_EXPIRED_MSG);return}
+      if(gmailAwaitingRefresh){gmailRefreshFailed();return}
       setGmailState('Gmail sign-in was cancelled.');return
     }
     gmailConnected(resp.access_token,resp.expires_in);
@@ -757,7 +766,7 @@ window.__onNativeGmailToken=(token,expires)=>{
   gmailAutoScan(true);
 };
 window.__onNativeGmailError=(err)=>{
-  if(gmailAwaitingRefresh){gmailAuthFailed(GMAIL_EXPIRED_MSG);return}
+  if(gmailAwaitingRefresh){gmailRefreshFailed();return}
   setGmailState('Google sign-in did not finish'+(err?' ('+err+')':'')+'. Tap Connect Gmail to try again.',true);
 };
 $('gmailconnect').onclick=()=>{
