@@ -256,8 +256,8 @@ function ensureNotifyPermission(){
   return true
 }
 const webTimers=new Map();
-// Reminders wait until 30 minutes after the due time, then repeat every 30 minutes until the task is completed.
-const REMIND_GAP_MS=30*60000,REMIND_DELAY_MS=30*60000,REMIND_COUNT=12,REMIND_VERSION=2;
+// Reminders wait until 30 minutes after the due time, then repeat every 30 minutes until the task is completed. Tasks without a due time also remind every 30 minutes, starting 30 minutes after they were added.
+const REMIND_GAP_MS=30*60000,REMIND_DELAY_MS=30*60000,REMIND_COUNT=24,REMIND_VERSION=3;
 function notify(title,body,when,id){
   if(!when||when.getTime()<=Date.now())return;
   if(window.Android&&typeof window.Android.hasNotificationPermission==='function'&&!ensureNotifyPermission())return;
@@ -315,8 +315,10 @@ function scheduleTaskReminder(t){
   // Drop timers from the old reminder schedule before rescheduling.
   if(t&&typeof t==='object'&&Array.isArray(t.alarmIds)){t.alarmIds.forEach(cancelAlarmId);delete t.alarmIds}
   const when=parseTaskTime(text);
-  if(!when)return;
-  const firstReminder=when.getTime()+REMIND_DELAY_MS;
+  // Base time: 30 minutes after the due time. If the task has no due time, use 30 minutes after it was added.
+  let firstReminder=when?when.getTime()+REMIND_DELAY_MS:((t&&typeof t==='object'&&t.addedAt?t.addedAt:now)+REMIND_DELAY_MS);
+  // If the base time is already past, move to the next 30-minute slot.
+  if(firstReminder<=now)firstReminder+=Math.floor((now-firstReminder)/REMIND_GAP_MS+1)*REMIND_GAP_MS;
   const ids=[];
   for(let i=0;i<REMIND_COUNT;i++){
     const d=new Date(firstReminder+i*REMIND_GAP_MS);
@@ -428,7 +430,7 @@ function draw(){
       addMetaItem(metaBox,'list',n.manual?'Tasks':(n.title||'Tasks'));
       if(t.source)addMetaItem(metaBox,t.source==='Gmail'?'mail':'chat',t.source);
       if(t.from)addMetaItem(metaBox,'user',t.from);
-      if(!t.done&&parseTaskTime(t.task))addMetaItem(metaBox,'bell','Reminder');
+      if(!t.done)addMetaItem(metaBox,'bell','Reminder');
       const act=el('div','',row);act.className='task-actions';
       const editBtn=el('button','',act);editBtn.className='t-edit';editBtn.title='Edit task';editBtn.setAttribute('aria-label','Edit task');
       editBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
@@ -544,7 +546,7 @@ draw();show('record');
 syncAllTaskReminders();scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='56';
+const VER='57';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
