@@ -47,7 +47,7 @@ section[hidden],#p-record[hidden]{display:none}
 @keyframes ring{0%,100%{transform:scale(1);opacity:.4}50%{transform:scale(1.12);opacity:1}}
 @keyframes beat{50%{transform:scale(1.05)}}
 @media(prefers-reduced-motion:reduce){#rec,#rec::before,#rec::after,#rec.on{animation:none}}
-#status{text-align:center;min-height:2.8em;color:var(--ink);margin:0;padding:.65rem 1rem;border:2px solid var(--blue);border-radius:1rem;background:rgba(15,13,36,.92);max-width:100%;box-shadow:0 0 1.2rem rgba(0,240,255,.15)}
+#status{text-align:center;min-height:1.5em;color:var(--ink);margin:1.6rem 0 0;padding:0 .5rem;border:0;border-radius:0;background:none;max-width:100%;box-shadow:none;font-size:.9rem;line-height:1.4}
 #status:empty{display:none}
 #retry{display:block;margin:1rem 0 0;min-height:2.8rem;padding:.6rem 1.3rem;border:2px solid var(--blue);background:transparent;color:var(--blue)}
 #retry[hidden]{display:none}
@@ -523,7 +523,7 @@ draw();show('record');
 syncAllTaskReminders();scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='44';
+const VER='46';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
