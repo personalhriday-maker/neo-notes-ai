@@ -369,7 +369,8 @@ function draw(){
     items.forEach(({t,n})=>{
       const row=el('div','',$('todos'));row.className='task'+(t.done?' done':'');
       const c=el('input','',row);c.type='checkbox';c.checked=!!t.done;
-      const box=el('div','',row);box.className='task-body';
+      const box=el('div','',row);box.className='task-body';box.style.cursor='pointer';box.title='Tap to mark '+(t.done?'as pending':'as complete');
+      box.onclick=()=>{if(!c.disabled)c.click()};
       el('div',t.task,box).className='t';
       if(t.due)el('span','Due: '+t.due,box).className='due';
       const meta=[t.from&&'From '+t.from,!n.manual&&n.title].filter(Boolean).join(', ');
@@ -485,7 +486,7 @@ draw();show('record');
 syncAllTaskReminders();scheduleDailyDigest();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 // Live update: when the app changes, change version in version.json too.
-const VER='39';
+const VER='40';
 async function checkUpdate(){
   try{
     const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
